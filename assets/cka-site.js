@@ -29,7 +29,6 @@ try {
   };
   const db = createClient(config.url, config.publishableKey, { global: { fetch: fetchWithTimeout } });
   const publicState = { races: [], pilots: [], teams: [], stagePoints: [], standings: [], results: [], grid: [], ready: false, error: null };
-  let homeStandingsMode = 'pilots';
   const expandedTeamIds = new Set();
   const boundTeamButtons = new WeakSet();
   function showPublicSyncNotice(message) {
@@ -68,6 +67,38 @@ try {
 
   const style = document.createElement('style');
   style.textContent = `
+    .cka-2027-home{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;margin:0 0 24px}
+    .cka-2027-registration{padding:clamp(22px,5vw,54px);border:1px solid #715c32;border-radius:16px;background:linear-gradient(100deg,#0b1321 7%,#102035eb 63%,#10203555),url('assets/cka-banner.png') center/cover;color:#f5f7fb}
+    .cka-2027-registration h3,html.cka-light-theme main .cka-2027-registration h3{margin:0;color:#fff;font-size:clamp(30px,5vw,54px);line-height:1.06}
+    .cka-2027-registration p{margin:14px 0 22px}
+    .cka-2027-link{display:inline-block;padding:12px 18px;border-radius:8px;background:#eac55a;color:#191609;font-weight:800;text-decoration:none}
+    .cka-2027-stages{margin:0;align-content:start}
+    .cka-2027-stages h3{margin:0 0 6px}
+    .cka-2027-stages p{margin:0 0 12px}
+    .cka-2027-calendar{margin:0;padding:0;list-style:none}
+    .cka-2027-calendar li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--cka-line)}
+    html.cka-light-theme .cka-2027-calendar li{border-color:#d5dfeb}
+    .cka-2027-calendar li:last-child{border-bottom:0}
+    .cka-2027-calendar time{font-weight:800;font-variant-numeric:tabular-nums}
+    .cka-2027-registration{align-content:center}
+    .cka-archive-profiles{margin-top:20px}
+    .cka-archive-profiles>summary{cursor:pointer;font-weight:750;padding:12px 0}
+    .cka-archive-season>summary{padding:16px 18px;border:1px solid var(--cka-line);border-radius:10px;cursor:pointer;font-size:18px;font-weight:800}
+    html.cka-light-theme .cka-archive-season>summary{border-color:#d5dfeb}
+    .cka-archive-content{padding-top:16px}
+    .cka-archive-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+    .cka-archive-nav [aria-pressed="true"]{border-color:#a07722!important;background:#f1ce6b!important;color:#191609!important}
+    #cka-historico [hidden]{display:none!important}
+    @media(max-width:680px){.cka-2027-home{grid-template-columns:1fr}}
+    .cka-champion-card{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);max-width:860px;overflow:hidden;border:1px solid #54472e;border-radius:16px;background:#111b2a;color:#f4f7fb}
+    .cka-champion-card img{display:block;width:100%;height:100%;max-height:380px;object-fit:cover;object-position:center 24%}
+    .cka-champion-copy{align-self:center;padding:clamp(20px,5vw,50px)}
+    .cka-champion-copy .cka-champion-season{color:#f3cc67;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+    .cka-champion-copy h3,html.cka-light-theme main .cka-champion-copy h3{margin:8px 0;color:#fff;font-size:clamp(28px,5vw,54px);line-height:1.02}
+    .cka-champion-copy dl{display:flex;gap:32px;margin:25px 0 0}
+    .cka-champion-copy dt{color:#c1cadd;font-size:12px}
+    .cka-champion-copy dd{margin:3px 0 0;color:#f3cc67;font-size:30px;font-weight:850}
+    @media(max-width:580px){.cka-champion-card{grid-template-columns:1fr}.cka-champion-card img{height:300px}}
     :root{--cka-night:#070d16;--cka-navy:#0d1928;--cka-card:#111f31;--cka-line:#29415b;--cka-orange:#ff922e;--cka-gold:#ffd54a;--cka-green:#78d989;--cka-teal:#41c6bb;--cka-text:#f4f7fb;--cka-muted:#9eacc0}
     @keyframes ckaPanelEnter{from{opacity:0;transform:translateY(5px);filter:blur(1.5px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
     main .panel.active{animation:ckaPanelEnter .18s cubic-bezier(.2,.7,.2,1) both}
@@ -685,15 +716,10 @@ try {
       #classificacao #classification .row.headrow>:nth-child(19),#classificacao #classification .row:not(.headrow)>:nth-child(19){box-sizing:border-box!important;width:76px!important;min-width:76px!important;max-width:76px!important;overflow:visible!important;overflow-wrap:normal!important;word-break:keep-all!important;writing-mode:horizontal-tb!important;text-align:center!important;white-space:nowrap!important}
     }
   `;
-  const hero=document.querySelector('.hero');
   const brandLabel=document.querySelector('.top .brand span');
   const brandLogo=document.querySelector('.top .brand img');
   if(brandLogo){brandLogo.src='assets/cka-logo-principal.png';brandLogo.alt='CKA — Clube Kart dos Amigos';brandLogo.classList.add('cka-main-logo');}
-  if(brandLabel)brandLabel.innerHTML='<small class="cka-brand-season">TEMPORADA 2026</small>';
-  if(hero&&!hero.querySelector('.cka-hero-cta')){
-    const cta=document.createElement('button');cta.type='button';cta.className='cka-action primary cka-hero-cta';cta.textContent='Ver classificação';
-    cta.addEventListener('click',()=>{document.querySelector('.tab[data-panel="classificacao"]')?.click();document.querySelector('#classificacao')?.scrollIntoView({behavior:'smooth',block:'start'});});hero.append(cta);
-  }
+  if(brandLabel)brandLabel.innerHTML='<small class="cka-brand-season">TEMPORADA 2027</small>';
   document.head.append(style);
 
   const themeStyle=document.createElement('style');
@@ -869,64 +895,6 @@ try {
   themeToggle.addEventListener('click',()=>applyTheme(!document.documentElement.classList.contains('cka-light-theme')));
   themeStyle.textContent+=`\n    .top .tabs{flex:0 1 auto!important;min-width:0!important;margin-left:auto!important;margin-right:0!important;padding-right:0!important}.cka-theme-toggle{position:relative!important;z-index:6!important;top:auto!important;right:auto!important;transform:none!important;margin-left:12px!important;flex:0 0 auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:36px!important;padding:7px 11px!important;border:1px solid rgba(163,185,210,.28)!important;border-radius:999px!important;background:#13243a!important;color:#f4f7fb!important;font:750 11px/1 system-ui,sans-serif!important;white-space:nowrap!important;cursor:pointer!important;transition:background .18s,border-color .18s,transform .18s!important}.cka-theme-toggle:hover{background:#1b3656!important;border-color:#6382a4!important}.cka-theme-toggle:focus-visible{outline:2px solid #4e83b2!important;outline-offset:2px!important}.cka-theme-icon{font-size:17px!important;line-height:1!important}@media(max-width:850px){.top .tabs{flex:0 1 auto!important;margin-right:0!important}.cka-theme-toggle{margin-left:8px!important;min-height:32px!important;padding:6px 9px!important;font-size:10px!important}}@media(max-width:680px){.top .tabs{width:100%!important;margin-right:0!important;order:2!important}}@media(max-width:560px){.top .tabs{margin:0!important;padding-right:0!important;order:2!important;width:100%!important}.cka-theme-toggle{margin-left:auto!important;min-height:30px!important;padding:5px 8px!important;order:1!important}.top{padding-right:10px!important}.top .brand{max-width:calc(100% - 116px)}}`;
 
-  document.body.classList.add('cka-home-active');
-  nav.addEventListener('click',event=>{
-    const tab=event.target.closest('.tab');
-    if(tab)document.body.classList.toggle('cka-home-active',tab.dataset.panel==='classificacao');
-  });
-  if(hero&&!hero.parentElement?.classList.contains('cka-home-layout')){
-    const layout=document.createElement('div');layout.className='cka-home-layout';
-    hero.before(layout);layout.append(hero);
-    const widget=document.createElement('aside');widget.className='cka-standings-widget';widget.setAttribute('aria-label','Informações e destaques do campeonato');
-    widget.innerHTML='<div class="cka-widget-head"><div><div class="cka-widget-kicker">Em números · CKA</div><h2>Fatos da temporada</h2></div></div><section class="cka-news-section"><div class="cka-insight-title"><span class="cka-widget-kicker">Paddock CKA</span><strong>Notícias da etapa</strong></div><div class="cka-news-content"><div class="cka-standings-empty">Aguardando resultados oficiais…</div></div></section><section class="cka-insight-section"><div class="cka-insight-title"><span class="cka-widget-kicker">Pilotos em destaque</span><strong>Mais vitórias</strong></div><div class="cka-most-wins-list"><div class="cka-standings-empty">Calculando os destaques…</div></div></section><section class="cka-insight-section cka-next-section"><div class="cka-insight-title"><span class="cka-widget-kicker">Calendário</span><strong>Próxima etapa</strong></div><div class="cka-next-race"><div class="cka-standings-empty">Carregando calendário…</div></div></section><section class="cka-insight-section cka-grid-section"><div class="cka-insight-title"><span class="cka-widget-kicker">Ordem de largada</span><strong>Grid da próxima etapa</strong></div><div class="cka-start-grid"><div class="cka-standings-empty">Carregando o grid…</div></div><button type="button" class="cka-widget-link cka-grid-open">Ver grid completo →</button></section>';
-    layout.append(widget);
-    const syncWins=()=>{
-      const list=widget.querySelector('.cka-most-wins-list');
-      const leaders=[...document.querySelectorAll('#classification .row:not(.headrow)')].map(row=>{
-        const wins=publicState.ready?Number(publicState.standings.find(item=>item.pilot_id===row.dataset.pilotId)?.wins)||0:[...row.querySelectorAll('.stage')].filter(cell=>((cell.querySelector('span')||cell).textContent.trim()==='1º')).length;
-        return {row,wins,name:row.querySelector('.pilot strong')?.textContent.trim()||'Piloto'};
-      }).filter(pilot=>pilot.wins>0).sort((a,b)=>b.wins-a.wins||a.name.localeCompare(b.name,'pt-BR')).slice(0,3);
-      if(!leaders.length){list.innerHTML='<div class="cka-standings-empty">As vitórias serão destacadas quando os resultados oficiais forem publicados.</div>';return;}
-      list.replaceChildren(...leaders.map((entry,index)=>{
-        const item=document.createElement('div');item.className='cka-wins-row';
-        const rank=document.createElement('span');rank.className='cka-wins-rank';rank.textContent=`${index+1}º`;item.append(rank);
-        const identity=document.createElement('div');identity.className='cka-wins-identity';
-        const photo=entry.row.querySelector('.pilot img');
-        if(photo){const image=photo.cloneNode();image.removeAttribute('srcset');image.alt='';identity.append(image);}
-        else{const avatar=document.createElement('span');avatar.className='cka-wins-avatar';avatar.setAttribute('aria-hidden','true');identity.append(avatar);}
-        const info=document.createElement('div');info.className='cka-wins-copy';
-        const name=document.createElement('strong');name.textContent=entry.name;info.append(name);
-        const team=entry.row.querySelector('.team')?.textContent.trim();if(team){const teamName=document.createElement('span');teamName.textContent=team;info.append(teamName);}
-        identity.append(info);item.append(identity);
-        const count=document.createElement('strong');count.className='cka-wins-count';count.textContent=`${entry.wins} ${entry.wins===1?'vitória':'vitórias'}`;item.append(count);return item;
-      }));
-    };
-    const renderNextRace=race=>{
-      const box=widget.querySelector('.cka-next-race');box.replaceChildren();
-      if(!race){const empty=document.createElement('div');empty.className='cka-standings-empty';empty.textContent='Calendário encerrado. Aguarde a divulgação da próxima etapa.';box.append(empty);return;}
-      const round=document.createElement('span');round.className='cka-next-round';round.textContent=`ETAPA ${race.round_number}`;box.append(round);
-      const date=document.createElement('strong');date.className='cka-next-date';date.textContent=new Date(`${race.race_date}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});box.append(date);
-      const venue=document.createElement('strong');venue.className='cka-next-venue';venue.textContent=race.venue;box.append(venue);
-      const details=document.createElement('span');details.className='cka-next-details';details.textContent=`${String(race.start_time||'').slice(0,5)} · ${race.location}`;box.append(details);
-    };
-    const loadNextRace=async()=>{
-      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
-      const {data,error}=await db.from('cka_races').select('id,round_number,race_date,start_time,venue,location,status').eq('is_published',true).eq('status','scheduled').gte('race_date',today).order('race_date',{ascending:true}).limit(1).maybeSingle();
-      if(error){widget.querySelector('.cka-next-race').textContent='Não foi possível carregar a próxima etapa.';widget.querySelector('.cka-start-grid').textContent='Não foi possível carregar o grid.';return;}
-      renderNextRace(data);
-      const box=widget.querySelector('.cka-start-grid');box.replaceChildren();
-      const rows=data?publicState.grid.filter(row=>row.race_id===data.id).sort((a,b)=>a.starting_position-b.starting_position):[];
-      if(!rows.length){const empty=document.createElement('div');empty.className='cka-standings-empty';empty.textContent='Grid ainda não publicado.';box.append(empty);return;}
-      box.innerHTML=rows.slice(0,6).map(row=>{const pilot=publicState.pilots.find(item=>item.id===row.pilot_id);return `<div class="cka-start-grid-row"><b class="cka-start-grid-pos">P${row.starting_position}</b><span class="cka-start-grid-name">${html(pilot?.display_name||'Piloto')}</span></div>`;}).join('');
-    };
-    widget.querySelector('.cka-grid-open').addEventListener('click',()=>document.querySelector('.tab[data-panel="cka-grid"]')?.click());
-    window.addEventListener('cka:public-data-updated',loadNextRace);
-    syncWins();loadNextRace();
-    const standings=document.querySelector('#classification');
-    if(standings)new MutationObserver(syncWins).observe(standings,{childList:true,subtree:true,characterData:true});
-    const texture=document.createElement('span');texture.className='cka-checkered-texture';texture.setAttribute('aria-hidden','true');hero.prepend(texture);
-  }
-
   function makeTab(id, label) {
     const b = document.createElement('button'); b.className = 'tab'; b.dataset.panel = id; b.textContent = label; nav.append(b);
     b.addEventListener('click', () => activate(id)); return b;
@@ -939,73 +907,114 @@ try {
   function activate(id) {
     document.querySelectorAll('.tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.panel === id));
     document.querySelectorAll('main .panel').forEach(s => s.classList.toggle('active', s.id === id));
-    if (id === 'cka-calendario') loadCalendar();
     if (id === 'cka-grid') renderPublicGrid();
-    if (id === 'cka-fotos') loadMedia('photo');
-    if (id === 'cka-videos') loadMedia('youtube');
     if (id === 'cka-admin') renderAdmin();
   }
-  const calendarBox = makePanel('cka-calendario', 'Calendário de etapas', 'Toque em uma etapa para ver o vencedor.');
   const gridBox = makePanel('cka-grid', 'Formação do grid', 'Posições de largada da próxima etapa publicada.');
   const photosBox = makePanel('cka-fotos', 'Fotos das etapas', 'Galeria oficial do campeonato.');
   const videosBox = makePanel('cka-videos', 'Vídeos dos pilotos', 'Vídeos publicados no YouTube.');
+  const championsBox = makePanel('cka-campeoes', 'Campeões');
+  championsBox.innerHTML = `
+    <article class="cka-champion-card">
+      <img src="assets/marcelo-albuquerque-cka.png" alt="Marcelo Albuquerque com a camiseta do CKA" width="1086" height="1448">
+      <div class="cka-champion-copy">
+        <p class="cka-champion-season">Temporada 2026</p>
+        <h3>Marcelo Albuquerque</h3>
+        <p>Campeão de pilotos</p>
+        <dl>
+          <div><dt>Pontos</dt><dd>220</dd></div>
+          <div><dt>Vitórias</dt><dd>6</dd></div>
+        </dl>
+      </div>
+    </article>`;
+  makeTab('cka-campeoes', 'Campeões');
+  const registrationUrl = 'https://forms.cloud.microsoft/r/hqCsGLcdt3';
+  const registrationLink = `<a class="cka-2027-link" href="${registrationUrl}" target="_blank" rel="noopener noreferrer">Abrir formulário de inscrição</a>`;
   const registrationBox = makePanel('cka-inscricoes-2027', 'Inscrições 2027');
-  const registrationStyle = document.createElement('style');
-  registrationStyle.textContent = ".ficha{display:grid;gap:22px;max-width:900px;margin:auto;padding:clamp(18px,4vw,40px);border:1px solid #394357;border-radius:18px;background:#141c29;color:#f3f5f9}\n.ficha h2,.ficha p{margin:0}.ficha .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.ficha label{display:grid;align-content:start;gap:7px;font-weight:650}.ficha small{color:#bdc8d8;font-size:.82rem;font-weight:400}.ficha input:not([type=radio]){width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #536079;background:#0e1521;color:#fff;font:inherit;color-scheme:dark}.ficha fieldset{display:grid;gap:9px;margin:0;padding:14px;border:1px solid #394357;border-radius:12px}.ficha legend{padding:0 8px;font-size:1.12rem;font-weight:750}.ficha .opcao{display:flex;align-items:center;gap:10px;padding:11px;border-radius:8px;background:#202b3c;cursor:pointer}.ficha .opcao span{display:grid;gap:3px}.ficha input[type=radio]{accent-color:#f3cf65}.ficha .aviso{display:grid;gap:10px;padding:16px;border-left:3px solid #f3cf65;background:#202837;line-height:1.5}.ficha button{justify-self:start;border:0;border-radius:8px;padding:12px 20px;background:#f3cf65;color:#151009;font:inherit;font-weight:800;cursor:pointer}.ficha :focus-visible{outline:2px solid #f3cf65;outline-offset:3px}.ficha .retorno{color:#f3cf65}.ficha .retorno:empty{display:none}@media(max-width:600px){.ficha .campos{grid-template-columns:1fr}}\n\n.cka-registration-hero{position:relative;isolation:isolate;overflow:hidden;margin:18px 0 24px;padding:clamp(24px,5vw,65px);border-radius:18px;border:1px solid #645531;background:linear-gradient(105deg,#0a111c 4%,#101927e8 44%,#10192735 100%),url('assets/cka-banner.png') center/cover;color:#fff}\n.cka-registration-hero::after{content:\"\";position:absolute;inset:0 0 auto auto;width:38%;height:7px;background:#f2ca59;clip-path:polygon(6% 0,100% 0,100% 100%,0 100%)}\n.cka-registration-hero .ey{color:#f2ca59}.cka-registration-hero h1{margin:9px 0;font-size:clamp(36px,7vw,90px);line-height:.95;text-transform:uppercase;font-weight:900;font-style:italic;letter-spacing:-.045em}\n.cka-registration-hero p{color:#e3e9f2;font-size:clamp(14px,2vw,19px);margin:16px 0 22px}.cka-registration-hero button{background:#f2ca59;color:#13171e;border:0;border-radius:8px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}\n.cka-registration-hero button:focus-visible{outline:2px solid #fff;outline-offset:4px}.ficha button:disabled{opacity:.65;cursor:wait}\n#cka-inscricoes-2027{scroll-margin-top:125px}\n";
-  document.head.append(registrationStyle);
-  registrationBox.innerHTML = "<form class=\"ficha\" id=\"ficha-cka-2027\">\n  <h2>Dados do piloto</h2>\n  <div class=\"campos\">\n    <label>Nome completo <input name=\"Nome completo\" autocomplete=\"name\" maxlength=\"120\" required></label>\n    <label>Nome na camiseta <input name=\"Nome na camiseta\" maxlength=\"40\" required></label>\n    <label>Data de nascimento <input name=\"Data de nascimento\" type=\"date\" autocomplete=\"bday\" required></label>\n    <label>Número de telefone <input name=\"Número de telefone\" type=\"tel\" autocomplete=\"tel\" maxlength=\"24\" required></label>\n    <label>Indicação para novos pilotos <input name=\"Indicação\" maxlength=\"120\" placeholder=\"Nome de quem indicou\"><small>Preencha se estiver solicitando ingresso no grupo. Sujeito a aprovação.</small></label>\n    <label>Tamanho da camiseta <input name=\"Tamanho da camiseta\" placeholder=\"Ex.: M\" maxlength=\"20\" required></label>\n  </div>\n  <fieldset>\n    <legend>Opções de pagamento</legend>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"1\" required><span><strong>À vista · R$ 400,00</strong><small>Vencimento em 15/12/2026</small></span></label>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"2\"><span><strong>À vista · R$ 450,00</strong><small>Vencimento em 15/01/2027</small></span></label>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"3\"><span><strong>2 parcelas de R$ 225,00</strong><small>Vencimentos em 15/12/2026 e 15/01/2027</small></span></label>\n  </fieldset>\n  <section class=\"aviso\" aria-label=\"Pagamento e camiseta\">\n    <p><strong>Contato para inscrições:</strong> Alessandro · (61) 99848-1939</p>\n    <p><strong>Chave Pix (CPF):</strong> 855960004-34</p>\n    <p><strong>Importante:</strong> quem não confirmar a inscrição via pagamento até <strong>02/02/2027</strong> corre o risco de ficar sem a camisa de 2027 na etapa de estreia, em <strong>06/03/2027</strong>, e de perder a pontuação bônus pelo uso da camisa.</p>\n  </section>\n  <button type=\"submit\">Enviar inscrição</button>\n  <small>O CKA usará esses dados para administrar a inscrição e entrar em contato com o piloto.</small>\n  <p class=\"retorno\" role=\"status\"></p>\n</form>\n";
-  const registrationForm = registrationBox.querySelector('form');
-  let registrationRequest;
-  registrationForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const submit = registrationForm.querySelector('button');
-    if (submit.disabled) return;
-    const feedback = registrationForm.querySelector('.retorno');
-    const answers = Object.fromEntries([...new FormData(registrationForm)]
-      .map(([key, value]) => [key, value.trim()]));
-    const snapshot = JSON.stringify(answers);
-    if (registrationRequest?.snapshot !== snapshot) {
-      registrationRequest = { snapshot, id: crypto.randomUUID() };
-    }
-    submit.disabled = true;
-    feedback.textContent = 'Enviando inscrição…';
-    try {
-      const { error } = await db.rpc('cka_enviar_inscricao_2027', {
-        p_id: registrationRequest.id, p_respostas: answers
-      });
-      if (error) throw error;
-      if (JSON.stringify(Object.fromEntries([...new FormData(registrationForm)]
-        .map(([key, value]) => [key, value.trim()]))) === snapshot) registrationForm.reset();
-      registrationRequest = null;
-      feedback.textContent = 'Inscrição recebida. A confirmação depende do pagamento e, para novos pilotos, da aprovação do CKA.';
-    } catch (error) {
-      feedback.textContent = error.code === '22023'
-        ? 'Confira os campos, a data de nascimento e o telefone.'
-        : 'Não foi possível confirmar o recebimento. Tente enviar novamente.';
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  registrationBox.innerHTML = `<div class="cka-box"><p>Preencha sua ficha para participar da temporada 2027 do CKA.</p>${registrationLink}</div>`;
   makeTab('cka-inscricoes-2027', 'Inscrições 2027');
-  const registrationBanner = document.createElement('section');
-  registrationBanner.className = 'cka-registration-hero';
-  registrationBanner.setAttribute('aria-labelledby', 'cka-registration-title');
-  registrationBanner.innerHTML = '<div class="ey">Clube Kart dos Amigos</div><h1 id="cka-registration-title">Inscrições 2027</h1><p>Estreia da temporada em 6 de março de 2027.</p><button type="button">Fazer inscrição</button>';
-  if (hero) hero.before(registrationBanner);
-  else main.prepend(registrationBanner);
-  registrationBanner.querySelector('button').addEventListener('click', () => {
-    activate('cka-inscricoes-2027');
-    const panel = registrationBox.closest('.panel');
-    const heading = panel.querySelector('h2');
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    panel.scrollIntoView({ block: 'start' });
-  });
-  const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
-  makeTab('cka-grid', 'Grid'); makeTab('cka-calendario', 'Calendário'); makeTab('cka-fotos', 'Fotos'); makeTab('cka-videos', 'Vídeos'); makeTab('cka-admin', 'Admin');
+
+  const season2027Dates = [
+    '2027-03-06', '2027-03-20', '2027-04-17', '2027-05-22', '2027-06-19',
+    '2027-07-03', '2027-08-07', '2027-08-28', '2027-09-18', '2027-10-23', '2027-11-27'
+  ];
+  const season2027Calendar = season2027Dates.map((date, index) =>
+    `<li><span>${index + 1}ª etapa</span><time datetime="${date}">${date.slice(8)}/${date.slice(5, 7)}</time></li>`
+  ).join('');
+  const homeBox = makePanel('cka-inicio-2027', 'Temporada 2027');
+  homeBox.innerHTML = `<div class="cka-2027-home">
+    <section class="cka-2027-registration" aria-labelledby="cka-2027-registration-title">
+      <h3 id="cka-2027-registration-title">Inscrições abertas</h3>
+      <p>Preencha a ficha de inscrição para a temporada 2027.</p>
+      ${registrationLink}
+    </section>
+    <section class="cka-2027-stages cka-box" aria-labelledby="cka-2027-stages-title">
+      <h3 id="cka-2027-stages-title">Etapas de 2027</h3>
+      <p>Locais a definir.</p>
+      <ol class="cka-2027-calendar">
+        ${season2027Calendar}
+      </ol>
+    </section>
+  </div>`;
+  nav.prepend(makeTab('cka-inicio-2027', 'Início'));
+
   const regulationBox = makePanel('cka-regulamento', 'Regulamento do Campeonato', 'Copa Clube Kart dos Amigos 2026 · 19ª edição.');
-  makeTab('cka-regulamento', 'Regulamento');
   regulationBox.innerHTML = `<div class="cka-regulation-intro"><div><strong>Regulamento oficial da temporada 2026</strong>Documento completo da Copa Clube Kart dos Amigos, com formato, calendário, pontuação, regras de grid, conduta e demais disposições.</div><div class="cka-regulation-actions"><a href="assets/regulamento-cka-2026.pdf" target="_blank" rel="noopener">Abrir em nova aba</a><a href="assets/regulamento-cka-2026.pdf" download>Baixar PDF</a></div></div><iframe class="cka-regulation-frame" src="assets/regulamento-cka-2026.pdf" title="Regulamento oficial da Copa Clube Kart dos Amigos 2026" loading="lazy"></iframe>`;
+  const archiveBox = makePanel('cka-historico', 'Campeonatos anteriores');
+  archiveBox.innerHTML = `<details class="cka-archive-season">
+    <summary>Temporada 2026</summary>
+    <div class="cka-archive-content">
+      <div class="cka-archive-nav" role="group" aria-label="Seções da temporada 2026"></div>
+    </div>
+  </details>`;
+  const archiveContent = archiveBox.querySelector('.cka-archive-content');
+  const archiveNav = archiveContent.firstElementChild;
+  const archiveSections = [
+    ['classificacao', 'Pilotos'],
+    ['equipes', 'Equipes'],
+    ['resultados', 'Resultados por etapa'],
+    ['cka-fotos', 'Fotos', 'photo'],
+    ['cka-videos', 'Vídeos', 'youtube'],
+    ['cka-regulamento', 'Regulamento 2026']
+  ].map(([id, label, mediaType]) => {
+    nav.querySelector(`[data-panel="${id}"]`)?.remove();
+    const section = document.getElementById(id);
+    section.classList.remove('panel', 'active');
+    archiveContent.append(section);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cka-action';
+    button.textContent = label;
+    button.setAttribute('aria-controls', id);
+    archiveNav.append(button);
+    return { section, button, mediaType };
+  });
+  function selectArchiveSection(selected) {
+    for (const entry of archiveSections) {
+      const active = entry === selected;
+      entry.section.hidden = !active;
+      entry.button.setAttribute('aria-pressed', String(active));
+    }
+  }
+  for (const entry of archiveSections) {
+    entry.button.addEventListener('click', () => {
+      selectArchiveSection(entry);
+      if (entry.mediaType) loadMedia(entry.mediaType);
+    });
+  }
+  nav.querySelector('[data-panel="pilotos"]')?.remove();
+  const pilotProfiles = document.getElementById('pilotos');
+  pilotProfiles.classList.remove('panel', 'active');
+  const profilesDisclosure = document.createElement('details');
+  profilesDisclosure.className = 'cka-archive-profiles';
+  profilesDisclosure.innerHTML = '<summary>Perfis dos pilotos de 2026</summary>';
+  profilesDisclosure.append(pilotProfiles);
+  archiveSections[0].section.append(profilesDisclosure);
+  selectArchiveSection(archiveSections[0]);
+  makeTab('cka-historico', 'Campeonatos anteriores');
+  activate('cka-inicio-2027');
+  const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
+  makeTab('cka-admin', 'Admin');
   const state = { admin: false, user: null, races: [], pilots: [], teams: [], initialized: false, editingPilotId: null };
   const photoLightbox=document.createElement('dialog');
   photoLightbox.className='cka-photo-lightbox';
@@ -1046,7 +1055,7 @@ try {
   async function loadPublicData() {
     try {
     const [seasonResult, raceResult, pointsResult, standingsResult, pilotsResult, teamsResult, gridResult] = await Promise.all([
-      db.from('cka_seasons').select('id,season_year').eq('is_active', true).maybeSingle(),
+      db.from('cka_seasons').select('id,season_year').eq('season_year', 2026).maybeSingle(),
       db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,is_published,results_published,notes').eq('is_published', true).order('round_number'),
       db.from('cka_pilot_stage_points').select('*').order('round_number').order('pilot_id'),
       db.from('cka_pilot_standings').select('*').order('pilot_id'),
@@ -1056,9 +1065,9 @@ try {
     ]);
     const failed = [seasonResult, raceResult, pointsResult, standingsResult, pilotsResult, teamsResult, gridResult].find(result => result.error);
     if (failed) { publicState.error = failed.error; console.warn('CKA: falha ao sincronizar os dados públicos.', failed.error); showPublicSyncNotice(`Falha ao sincronizar os dados do campeonato: ${failed.error.message||'erro de conexão'}. Os dados exibidos podem estar desatualizados.`); return false; }
-    const activeSeasonId=seasonResult.data?.id;
-    if(!activeSeasonId){publicState.error=new Error('Não há temporada ativa configurada.');showPublicSyncNotice('Nenhuma temporada ativa está configurada no Supabase.');return false;}
-    const races = (raceResult.data || []).filter(race=>race.season_id===activeSeasonId);
+    const archiveSeasonId=seasonResult.data?.id;
+    if(!archiveSeasonId){publicState.error=new Error('A temporada de 2026 não está disponível.');showPublicSyncNotice('A temporada de 2026 não está disponível no Supabase.');return false;}
+    const races = (raceResult.data || []).filter(race=>race.season_id===archiveSeasonId);
     const eligibleIds = races.filter(race => race.status === 'completed' && race.results_published).map(race => race.id);
     let results = [];
     if (eligibleIds.length) {
@@ -1068,28 +1077,26 @@ try {
     }
     const nextState={
       races,
-      stagePoints:(pointsResult.data||[]).filter(row=>row.season_id===activeSeasonId),
-      standings:(standingsResult.data||[]).filter(row=>row.season_id===activeSeasonId),
-      pilots:(pilotsResult.data||[]).filter(row=>row.season_id===activeSeasonId),
-      teams:(teamsResult.data||[]).filter(row=>row.season_id===activeSeasonId),
+      stagePoints:(pointsResult.data||[]).filter(row=>row.season_id===archiveSeasonId),
+      standings:(standingsResult.data||[]).filter(row=>row.season_id===archiveSeasonId),
+      pilots:(pilotsResult.data||[]).filter(row=>row.season_id===archiveSeasonId),
+      teams:(teamsResult.data||[]).filter(row=>row.season_id===archiveSeasonId),
       results,
       grid:(gridResult.data||[]).filter(row=>races.some(race=>race.id===row.race_id))
     };
-    const snapshot=JSON.stringify([activeSeasonId,nextState.races,nextState.stagePoints,nextState.standings,nextState.pilots,nextState.teams,nextState.results,nextState.grid]);
+    const snapshot=JSON.stringify([archiveSeasonId,nextState.races,nextState.stagePoints,nextState.standings,nextState.pilots,nextState.teams,nextState.results,nextState.grid]);
     const unchanged=publicState.ready&&publicState.snapshot===snapshot;
     Object.assign(publicState,nextState,{snapshot});
     publicState.ready = true;
     publicState.error = null;
     window.ckaMarkLiveDataReady?.();
     clearPublicSyncNotice();
-    if(unchanged){renderPublicGrid();renderHomeNews();return true;}
+    if(unchanged){renderPublicGrid();return true;}
     renderLiveStandings();
     renderLiveTeams();
     renderLivePilots();
     renderLiveResults();
     renderPublicGrid();
-    renderHomeNews();
-    syncLiveSeasonFacts();
     window.dispatchEvent(new CustomEvent('cka:public-data-updated'));
     return true;
     } catch (error) {
@@ -1110,77 +1117,6 @@ try {
       return {id:pilot.id,pilot_number:pilot.pilot_number,finalPoints:total};
     }).sort((a,b)=>b.finalPoints-a.finalPoints||a.pilot_number-b.pilot_number);
     return rank;
-  }
-  function teamRankingForRaces(races){
-    const raceIds=new Set(races.map(race=>race.id)),pilotById=new Map(publicState.pilots.map(pilot=>[pilot.id,pilot]));
-    const ranked=new Map(publicState.teams.map(team=>[team.id,{team,total:0,rounds:new Map(),pilotScores:new Map()}]));
-    for(const race of races){
-      const grouped=new Map();
-      for(const row of publicState.stagePoints){
-        if(row.race_id!==race.id)continue;
-        const teamId=row.team_id||pilotById.get(row.pilot_id)?.default_team_id;
-        if(!teamId||!ranked.has(teamId))continue;
-        if(!grouped.has(teamId))grouped.set(teamId,[]);
-        grouped.get(teamId).push(row);
-      }
-      for(const [teamId,entries] of grouped){
-        const position=row=>row.finish_position==null?Number.POSITIVE_INFINITY:Number(row.finish_position);
-        const counted=[...entries].sort((a,b)=>position(a)-position(b)||(Number(b.race_points)||0)-(Number(a.race_points)||0)).slice(0,2);
-        const team=ranked.get(teamId),round=Number(race.round_number),points=counted.reduce((sum,row)=>sum+(Number(row.race_points)||0)-(Number(row.penalty_points)||0),0);
-        team.total+=points;team.rounds.set(round,{points,drivers:counted,rows:entries});
-        for(const row of entries){
-          const pilot=pilotById.get(row.pilot_id);if(!pilot)continue;
-          if(!team.pilotScores.has(pilot.id))team.pilotScores.set(pilot.id,{pilot,rounds:new Map()});
-          team.pilotScores.get(pilot.id).rounds.set(round,row);
-        }
-      }
-    }
-    return [...ranked.values()].sort((a,b)=>b.total-a.total||a.team.name.localeCompare(b.team.name,'pt-BR'));
-  }
-  function renderSeasonShowcase(pilots,races){
-    const section=document.querySelector('#classificacao'),tableWrap=section?.querySelector('.scroll');if(!section||!tableWrap)return;
-    let showcase=document.querySelector('#cka-season-showcase');
-    if(!showcase){
-      showcase=document.createElement('section');showcase.id='cka-season-showcase';showcase.className='cka-season-showcase';showcase.setAttribute('aria-label','Destaques da temporada');
-      showcase.innerHTML='<div class="cka-season-showcase-head"><h2 class="cka-season-showcase-title">Temporada <span>2026</span></h2><div class="cka-season-switch" role="group" aria-label="Classificação da temporada"><button type="button" data-season-mode="pilots" aria-pressed="true">Pilotos</button><button type="button" data-season-mode="teams" aria-pressed="false">Equipes</button></div></div><div class="cka-season-podium" aria-live="polite"></div><div class="cka-season-team-table" hidden></div>';
-      tableWrap.parentElement.insertBefore(showcase,section.querySelector('.note')||tableWrap);
-      showcase.addEventListener('click',event=>{
-        const modeButton=event.target.closest('[data-season-mode]');
-        if(modeButton){homeStandingsMode=modeButton.dataset.seasonMode;renderLiveStandings();return;}
-        const teamButton=event.target.closest('[data-season-team-toggle]');if(!teamButton)return;
-        const teamId=teamButton.dataset.seasonTeamToggle,expanded=!expandedTeamIds.has(teamId);
-        if(expanded)expandedTeamIds.add(teamId);else expandedTeamIds.delete(teamId);
-        teamButton.setAttribute('aria-expanded',String(expanded));
-        const panel=document.getElementById(teamButton.getAttribute('aria-controls'));if(panel)panel.hidden=!expanded;
-        const icon=teamButton.querySelector('.cka-season-team-toggle-mark');if(icon)icon.textContent=expanded?'−':'+';
-      });
-    }
-    const racesWithResults=races.filter(race=>race.status==='completed'&&race.results_published),topPilots=pilots.slice(0,3),topTeams=teamRankingForRaces(racesWithResults);
-    showcase.querySelectorAll('[data-season-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.seasonMode===homeStandingsMode)));
-    const podium=showcase.querySelector('.cka-season-podium'),teamTable=showcase.querySelector('.cka-season-team-table');
-    const orderedPilots=topPilots.length===3?[topPilots[1],topPilots[0],topPilots[2]]:topPilots;
-    const teamColors={'EFK':['#07594f','#00a98e'],'Red Bull':['#101d55','#3158ba'],'McLaren':['#813300','#ef7622'],'Ferrari':['#75151b','#dd2939'],'Miro - Stop & Go':['#3c285e','#895fbe'],'Miro - Stop and Go':['#3c285e','#895fbe']};
-    const pilotCards=orderedPilots.map(pilot=>{const rank=topPilots.indexOf(pilot)+1,team=pilot.teamName||'Sem equipe',colors=teamColors[team]||['#17415c','#277da1'],portrait=avatarMarkup(pilot).replace('class="avatar"','class="avatar cka-podium-avatar"');return `<article class="cka-podium-card" data-rank="${rank}" style="--podium-dark:${colors[0]};--podium-light:${colors[1]}"><div class="cka-podium-card-top"><span class="cka-podium-rank">${rank}<small>º</small></span>${portrait}</div><div class="cka-podium-copy"><strong class="cka-podium-name">${html(pilot.display_name)}</strong><span class="cka-podium-team">${html(team)}</span><b class="cka-podium-score">${pilot.finalPoints}<small> PTS</small></b></div></article>`;}).join('');
-    const orderedTeams=topTeams.length>=3?[topTeams[1],topTeams[0],topTeams[2]]:topTeams.slice(0,3);
-    const teamCards=orderedTeams.map(entry=>{const rank=topTeams.indexOf(entry)+1,colors=teamColors[entry.team.name]||['#17415c','#277da1'],initials=entry.team.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();return `<article class="cka-podium-card is-team" data-rank="${rank}" style="--podium-dark:${colors[0]};--podium-light:${colors[1]}"><div class="cka-podium-card-top"><span class="cka-podium-rank">${rank}<small>º</small></span><span class="cka-team-crest" aria-hidden="true">${html(initials)}</span></div><div class="cka-podium-copy"><strong class="cka-podium-name">${html(entry.team.name)}</strong><span class="cka-podium-team">Pontuação acumulada</span><b class="cka-podium-score">${entry.total}<small> PTS</small></b></div></article>`;}).join('');
-    podium.innerHTML=homeStandingsMode==='pilots'?(pilotCards||'<p class="cka-standings-empty">Ainda não há classificação disponível.</p>'):(teamCards||'<p class="cka-standings-empty">Ainda não há equipes classificadas.</p>');
-    teamTable.hidden=homeStandingsMode!=='teams';
-    tableWrap.hidden=homeStandingsMode==='teams';
-    if(homeStandingsMode==='teams')teamTable.innerHTML='<div class="cka-season-team-row cka-season-team-head"><span>Pos.</span><span>Equipe</span><span>Pontos</span></div>'+topTeams.map((entry,index)=>{
-      const expanded=expandedTeamIds.has(entry.team.id),panelId=`cka-season-team-details-${html(entry.team.id)}`;
-      const stageHeaders=Array.from({length:11},(_,i)=>`<th scope="col">Etapa ${i+1}</th>`).join('');
-      const pilotRows=[...entry.pilotScores.values()].sort((a,b)=>a.pilot.display_name.localeCompare(b.pilot.display_name,'pt-BR')).map(({pilot,rounds,total})=>{
-        const cells=Array.from({length:11},(_,i)=>{
-          const round=i+1,row=rounds.get(round);if(!row)return '<td>—</td>';
-          const net=(Number(row.race_points)||0)-(Number(row.penalty_points)||0),counted=entry.rounds.get(round)?.drivers.some(driver=>driver.pilot_id===pilot.id),warning=Number(row.penalty_points)>0?'<span class="penalty-mark" title="Advertência: pontuação líquida reduzida">!</span>':'';
-          return `<td class="${counted?'team-score-counted':''}"${counted?' title="Pontuação somada no total da equipe"':''}>${net}${warning}</td>`;
-        }).join('');
-        return `<tr><th scope="row"><span class="team-score-pilot">${avatarMarkup(pilot)}${html(pilot.display_name)}</span></th>${cells}<td><strong>${total}</strong></td></tr>`;
-      }).join('');
-      const teamCells=Array.from({length:11},(_,i)=>{const score=entry.rounds.get(i+1);return `<td>${score?score.points:'—'}</td>`;}).join('');
-      const scoreTable=`<div class="team-score-table-wrap"><table class="team-score-table"><thead><tr><th scope="col">Piloto</th>${stageHeaders}<th scope="col">Total piloto</th></tr></thead><tbody>${pilotRows}<tr class="team-score-total"><th scope="row">Total da equipe (2 melhores)</th>${teamCells}<td>${entry.total}</td></tr></tbody></table></div>`;
-      return `<section class="cka-season-team-entry"><div class="cka-season-team-row"><b>${index+1}º</b><button type="button" class="cka-season-team-toggle" data-season-team-toggle="${html(entry.team.id)}" aria-controls="${panelId}" aria-expanded="${expanded}"><span class="cka-season-team-name">${html(entry.team.name)}</span><span class="cka-season-team-toggle-mark" aria-hidden="true">${expanded?'−':'+'}</span></button><strong>${entry.total}</strong></div><div class="cka-season-team-dropdown" id="${panelId}"${expanded?'':' hidden'}>${scoreTable||'<p class="cka-muted">Ainda não há etapas publicadas.</p>'}<p class="cka-season-team-legend">As células destacadas indicam as duas pontuações somadas em cada etapa.</p></div></section>`;
-    }).join('');
   }
   function renderLiveStandings() {
     const root = document.querySelector('#classification'); if (!root) return;
@@ -1206,7 +1142,7 @@ try {
       const team = publicState.teams.find(item => item.id === pilot.default_team_id);
       const podiums = entries.filter(row => row.result_status === 'finished' && Number(row.finish_position) <= 5).length;
       return { ...pilot, stats, teamName: team?.name || 'Sem equipe', byRound, discarded, podiums, wins: Number(stats.wins) || 0, finalPoints };
-    }).sort((a,b) => b.finalPoints - a.finalPoints || a.pilot_number - b.pilot_number);
+    }).sort((a,b) => b.finalPoints - a.finalPoints || b.wins - a.wins || a.pilot_number - b.pilot_number);
     const previousRaces=races.slice(0,-1),previousRanking=rankingForRaces(previousRaces),previousPlace=new Map(previousRanking.map((pilot,index)=>[pilot.id,index+1]));
     const teamColors={'EFK':['#07594f','#00a98e'],'Red Bull':['#101d55','#3158ba'],'McLaren':['#813300','#ef7622'],'Ferrari':['#75151b','#dd2939'],'Miro - Stop & Go':['#3c285e','#895fbe'],'Miro - Stop and Go':['#3c285e','#895fbe']};
     const heading = ['Pos. / Δ etapa','Piloto','Equipe','Pontos',...Array.from({length:11},(_,i)=>`Etapa ${i+1}`),'Bônus','Pontos perdidos','Descarte 1','Descarte 2'];
@@ -1233,7 +1169,6 @@ try {
       return row;
     }).join('');
     replaceHTML(root,header+rows);
-    renderSeasonShowcase(pilots,races);
     const meta=document.querySelector('#classificacao .head>p'); if(meta)meta.textContent=`${pilots.length} pilotos · ${races.length} etapas publicadas · Δ = variação vs. etapa anterior`;
   }
   function renderLiveTeams() {
@@ -1384,7 +1319,6 @@ try {
     replaceHTML(resultBox,'<div class="resultrow"><span>Posição</span><span>Piloto · Equipe</span><span>Melhor volta</span><span>Diferença</span></div>'+rows.map(row=>{const pilot=publicState.pilots.find(p=>p.id===row.pilot_id)||{display_name:'Piloto'};const teamName=publicState.teams.find(team=>team.id===row.team_id)?.name||publicState.teams.find(team=>team.id===pilot.default_team_id)?.name||'Sem equipe',teamColor=teamColors[teamName]||'#738095';const start=publicState.grid.find(item=>item.race_id===race.id&&item.pilot_id===row.pilot_id)?.starting_position;const finish=Number(row.finish_position);const delta=Number(start)>0&&finish>0?Number(start)-finish:null;const change=delta==null?'':`<span class="cka-position-change ${delta>0?'cka-position-gain':delta<0?'cka-position-loss':'cka-position-same'}" title="Largou em ${start}º">${delta>0?'+':''}${delta}</span>`;return `<div class="resultrow"><b>${row.finish_position?`${row.finish_position}º`:'—'}${change}</b><span class="result-pilot">${avatarMarkup(pilot)}<span class="result-pilot-copy"><strong>${html(pilot.display_name)}</strong><small class="result-team" style="--row-team-color:${teamColor}">${html(teamName)}</small></span></span><span>${lapText(row.best_lap_ms)}</span><span>${html(row.gap_display||'—')}</span></div>`;}).join(''));
   }
   function renderPublicGrid(){
-    renderNextRaceBar();
     if(!gridBox)return;
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
     const next=publicState.races.filter(race=>race.status==='scheduled'&&race.race_date>=today).sort((a,b)=>a.race_date.localeCompare(b.race_date))[0];
@@ -1401,49 +1335,6 @@ try {
     if(/brasilia\s*kart/.test(key))return 'assets/brasilia-kart.png';
     return '';
   }
-  function renderNextRaceBar(){
-    const header=document.querySelector('header.top');if(!header)return;
-    let strip=document.querySelector('#cka-next-race-topbar');
-    if(!strip){
-      strip=document.createElement('div');strip.id='cka-next-race-topbar';strip.className='cka-next-race-topbar';strip.innerHTML='<div class="cka-next-race-inner"><div class="cka-next-race-info"><img class="cka-next-race-track" alt="" hidden><div class="cka-next-race-copy"><span class="cka-next-race-kicker">Próxima etapa</span><strong class="cka-next-race-title">Consultando calendário…</strong><span class="cka-next-race-meta"></span></div></div><button type="button" class="cka-next-race-calendar">Ver calendário <span aria-hidden="true">›</span></button></div>';
-      header.insertAdjacentElement('afterend',strip);
-      const alignStickyOffset=()=>{strip.style.top=`${Math.round(header.getBoundingClientRect().height)}px`;};
-      alignStickyOffset();
-      if(typeof ResizeObserver==='function')new ResizeObserver(alignStickyOffset).observe(header);else window.addEventListener('resize',alignStickyOffset,{passive:true});
-      strip.querySelector('button').addEventListener('click',()=>document.querySelector('.tab[data-panel="cka-calendario"]')?.click());
-    }
-    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
-    const next=publicState.races.filter(race=>race.status==='scheduled'&&race.race_date&&race.race_date>=today).sort((a,b)=>a.race_date.localeCompare(b.race_date))[0];
-    const title=strip.querySelector('.cka-next-race-title'),meta=strip.querySelector('.cka-next-race-meta'),kicker=strip.querySelector('.cka-next-race-kicker'),track=strip.querySelector('.cka-next-race-track');
-    if(!next){kicker.textContent='Próxima etapa';title.textContent='Data a confirmar';meta.textContent='Acompanhe as atualizações do calendário';track.hidden=true;return;}
-    const date=new Date(`${next.race_date}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}).replace('.','').toUpperCase();
-    const time=String(next.start_time||'').slice(0,5),venue=next.venue||'Local a confirmar',location=next.location||'';
-    const trackSrc=calendarTrackImage(venue);track.hidden=!trackSrc;if(trackSrc){track.src=trackSrc;track.alt=`Traçado de ${venue}`;}
-    kicker.textContent=`Próxima etapa · Etapa ${next.round_number}`;
-    title.textContent=`${date} · ${venue}`;
-    meta.textContent=[time,location].filter(Boolean).join(' · ');
-    strip.setAttribute('aria-label',`Próxima etapa, etapa ${next.round_number}, ${date}, ${venue}${location?`, ${location}`:''}`);
-  }
-  function renderHomeNews(){
-    const box=document.querySelector('.cka-news-content');if(!box)return;
-    const completed=publicState.races.filter(race=>race.status==='completed'&&race.results_published).sort((a,b)=>Number(a.round_number)-Number(b.round_number));
-    const race=completed.at(-1);if(!race){replaceHTML(box,'<div class="cka-standings-empty">As notícias serão atualizadas após a publicação da primeira etapa.</div>');return;}
-    const results=publicState.results.filter(row=>row.race_id===race.id),points=publicState.stagePoints.filter(row=>row.race_id===race.id),previous=completed.slice(0,-1);
-    const ranked=rankingForRaces(completed),previousRanked=rankingForRaces(previous),leader=ranked[0],oldLeader=previousRanked[0];
-    const leaderPilot=publicState.pilots.find(pilot=>pilot.id===leader?.id),winnerRow=results.find(row=>Number(row.finish_position)===1),winner=publicState.pilots.find(pilot=>pilot.id===winnerRow?.pilot_id);
-    const fastest=results.filter(row=>Number(row.best_lap_ms)>0).sort((a,b)=>Number(a.best_lap_ms)-Number(b.best_lap_ms))[0],fastestPilot=publicState.pilots.find(pilot=>pilot.id===fastest?.pilot_id);
-    const penalties=points.filter(row=>Number(row.penalty_points)>0).map(row=>({pilot:publicState.pilots.find(item=>item.id===row.pilot_id),amount:Number(row.penalty_points)}));
-    const facts=[];
-    if(winner)facts.push(`<span class="cka-news-fact"><span><strong>${html(winner.display_name)}</strong> venceu a etapa ${race.round_number}.</span></span>`);
-    if(fastestPilot)facts.push(`<span class="cka-news-fact"><span>Melhor volta: <strong>${html(fastestPilot.display_name)}</strong> · ${lapText(fastest.best_lap_ms)}.</span></span>`);
-    if(penalties.length)facts.push(`<span class="cka-news-fact"><span>Penalidade(s): ${penalties.map(item=>`${html(item.pilot?.display_name||'Piloto')} (−${item.amount} pts)`).join(', ')}.</span></span>`);
-    if(oldLeader&&leader&&oldLeader.id!==leader.id)facts.push(`<span class="cka-news-fact"><span>Troca na liderança: <strong>${html(leaderPilot?.display_name||'Novo líder')}</strong> assumiu o 1º lugar do campeonato.</span></span>`);
-    const movement=previous.length?ranked.map((item,index)=>({item,index,old:previousRanked.findIndex(prev=>prev.id===item.id)})).filter(entry=>entry.old>=0&&entry.old!==entry.index).sort((a,b)=>Math.abs((b.old-b.index))-Math.abs(a.old-a.index)).slice(0,2):[];
-    movement.forEach(entry=>{const pilot=publicState.pilots.find(item=>item.id===entry.item.id),delta=entry.old-entry.index;if(pilot)facts.push(`<span class="cka-news-fact"><span><strong>${html(pilot.display_name)}</strong> ${delta>0?'subiu':'caiu'} ${Math.abs(delta)} ${Math.abs(delta)===1?'posição':'posições'} na classificação.</span></span>`);});
-    const custom=String(race.notes||'').trim();
-    const date=new Date(`${race.race_date}T12:00:00`).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
-    replaceHTML(box,`<article class="cka-news-card"><span class="cka-news-label">Etapa ${race.round_number} · ${html(date)}</span><h3>${winner?`Confira os destaques da etapa ${race.round_number}`:`Etapa ${race.round_number} concluída`}</h3>${custom?`<p>${html(custom).replace(/\r?\n/g,'<br>')}</p>`:facts.length?`<div class="cka-news-facts">${facts.join('')}</div>`:'<p>Resumo em atualização conforme os dados oficiais forem publicados.</p>'}</article>`);
-  }
   function buildNewsDraft(race){
     const results=publicState.results.filter(row=>row.race_id===race.id),points=publicState.stagePoints.filter(row=>row.race_id===race.id),completed=publicState.races.filter(item=>item.status==='completed'&&item.results_published).sort((a,b)=>Number(a.round_number)-Number(b.round_number)),prior=completed.filter(item=>item.id!==race.id&&Number(item.round_number)<Number(race.round_number));
     const facts=[],winnerRow=results.find(row=>Number(row.finish_position)===1),winner=publicState.pilots.find(item=>item.id===winnerRow?.pilot_id);
@@ -1455,14 +1346,6 @@ try {
     const rank=rankingForRaces(completed),oldRank=rankingForRaces(prior);
     if(rank[0]&&oldRank[0]&&rank[0].id!==oldRank[0].id){const pilot=publicState.pilots.find(item=>item.id===rank[0].id);facts.push(`A liderança do campeonato mudou: ${pilot?.display_name||'Novo líder'} assumiu o primeiro lugar.`);}
     return facts.join(' ');
-  }
-  function syncLiveSeasonFacts() {
-    const standings=new Map(publicState.standings.map(row=>[row.pilot_id,row]));
-    const cells=[...document.querySelectorAll('#classification .row:not(.headrow)')];
-    if(!cells.length)return;
-    const leaders=publicState.pilots.map(p=>({pilot:p,stats:standings.get(p.id)||{wins:0}})).sort((a,b)=>(Number(b.stats.wins)||0)-(Number(a.stats.wins)||0)).slice(0,3);
-    const list=document.querySelector('.cka-most-wins-list');
-    if(list)list.innerHTML=leaders.some(x=>Number(x.stats.wins)>0)?leaders.map((x,i)=>`<div class="cka-wins-row"><span class="cka-wins-rank">${i+1}º</span><div class="cka-wins-identity">${avatarMarkup(x.pilot)}<div class="cka-wins-copy"><strong>${html(x.pilot.display_name)}</strong><span>${html(publicState.teams.find(t=>t.id===x.pilot.default_team_id)?.name||'')}</span></div></div><strong class="cka-wins-count">${Number(x.stats.wins)||0} ${Number(x.stats.wins)===1?'vitória':'vitórias'}</strong></div>`).join(''):'<div class="cka-standings-empty">As vitórias serão destacadas quando os resultados oficiais forem publicados.</div>';
   }
   const status = (el, text, bad = false) => { const n = el.querySelector('.cka-status'); if(n){n.textContent=text;n.style.color=bad?'#ff9c91':'#8ce0ad';} };
   const showError = (el, error) => { el.innerHTML = `<p class="cka-muted">Não foi possível carregar agora: ${html(error?.message || error)}.</p>`; };
@@ -1489,28 +1372,13 @@ try {
     if(/brasilia\s*kart/.test(key))return '<figure class="cka-track-diagram" role="img" aria-label="Traçado do Brasília Kart"><img src="assets/brasilia-kart.png" alt="Traçado do Brasília Kart" loading="lazy"></figure><p class="cka-track-caption">Traçado esquemático · Brasília Kart · largada destacada</p>';
     return '<figure class="cka-track-diagram" aria-label="Traçado da pista indisponível"><span class="cka-muted">Traçado não disponível</span></figure>';
   }
-  async function loadCalendar() {
-    calendarBox.innerHTML = '<p class="cka-muted">Carregando calendário…</p>';
-    const [{data:races,error}, {data:winners}] = await Promise.all([
-      db.from('cka_races').select('id,round_number,race_date,start_time,venue,location,status,results_published').eq('is_published',true).order('round_number'),
-      db.from('cka_race_winners').select('race_id,winner_name,winner_photo_path,pilot_number')
-    ]);
-    if(error) return showError(calendarBox,error);
-    const winnerMap = new Map((winners||[]).map(w=>[w.race_id,w]));
-    calendarBox.innerHTML = `<div class="cka-grid">${(races||[]).map(r=>{
-      // The database result is the sole source of truth; never infer a winner from the old HTML.
-      const winner=r.status==='completed'&&r.results_published?winnerMap.get(r.id):null;
-      let pic=winner?.photo_url||assetPhoto(winner?.winner_name);
-      if(!winner?.photo_url&&winner?.winner_photo_path)pic=db.storage.from('cka-media').getPublicUrl(winner.winner_photo_path).data.publicUrl;
-      return `<article class="cka-card">${calendarTrack(r.venue)}<div class="ey">Etapa ${r.round_number}</div><h3>${html(r.venue)}</h3><p>${new Date(`${r.race_date}T12:00:00`).toLocaleDateString('pt-BR')} · ${html(String(r.start_time).slice(0,5))}</p><p class="cka-muted">${html(r.location)}</p>${winner?.winner_name?`<div class="cka-winner">${pic?`<img src="${html(pic)}" alt="Foto de ${html(winner.winner_name)}">`:''}<strong>Vencedor: ${html(winner.winner_name)}</strong></div>`:`<p class="cka-muted">${r.status==='completed'?'Resultado ainda não publicado':'Etapa prevista'}</p>`}</article>`;
-    }).join('')}</div>`;
-  }
   async function loadMedia(type) {
     const box = type==='photo'?photosBox:videosBox;
     box.innerHTML='<p class="cka-muted">Carregando…</p>';
-    const {data,error}=await db.from('cka_media').select('id,title,description,media_type,storage_path,youtube_url,alt_text,race_id,sort_order').eq('is_published',true).eq('media_type',type).order('sort_order').order('created_at');
+    const races=publicState.races;
+    if(!races.length){box.innerHTML='<p class="cka-muted">Ainda não há publicações nesta seção.</p>';return;}
+    const {data,error}=await db.from('cka_media').select('id,title,description,media_type,storage_path,youtube_url,alt_text,race_id,sort_order').eq('is_published',true).eq('media_type',type).in('race_id',races.map(race=>race.id)).order('sort_order').order('created_at');
     if(error)return showError(box,error);
-    const races=state.races.length?state.races:(await db.from('cka_races').select('id,round_number').eq('is_published',true)).data||[];
     const raceMap=new Map(races.map(r=>[r.id,r.round_number]));
     if(!data?.length){box.innerHTML='<p class="cka-muted">Ainda não há publicações nesta seção.</p>';return;}
     if(type==='photo'){
@@ -1657,7 +1525,7 @@ try {
         const synced=await refreshPublicData();status(adminBox,synced?`Grid da etapa ${race.round_number} salvo${published?' e publicado':''}.`:'Grid salvo, mas não consegui atualizar a visualização pública.',!synced);
       };
     }
-    if(which==='schedule') host.innerHTML=`<h3>Editar etapa e notícia</h3><p class="cka-muted">A notícia aparece no card inicial depois que a etapa for publicada. Você pode escrevê-la ou gerar um resumo dos fatos oficiais disponíveis.</p><form class="cka-form cka-news-form" id="cka-schedule">${field('Etapa','race_id','select',{required:true,options:raceOpts})}${field('Data','race_date','date',{required:true})}${field('Horário','start_time','time',{required:true})}${field('Kartódromo','venue','text',{required:true})}${field('Localidade','location','text',{required:true})}<label>Texto da notícia (opcional)<textarea name="notes" maxlength="1200" placeholder="Escreva o resumo da etapa para a página inicial…"></textarea></label><button type="button" class="cka-action" data-generate-news>Gerar resumo automático com dados oficiais</button><button class="cka-action primary">Salvar etapa e notícia</button></form>`;
+    if(which==='schedule') host.innerHTML=`<h3>Editar etapa e notícia</h3><p class="cka-muted">O texto fica associado à etapa no cadastro. Você pode escrevê-la ou gerar um resumo dos fatos oficiais disponíveis.</p><form class="cka-form cka-news-form" id="cka-schedule">${field('Etapa','race_id','select',{required:true,options:raceOpts})}${field('Data','race_date','date',{required:true})}${field('Horário','start_time','time',{required:true})}${field('Kartódromo','venue','text',{required:true})}${field('Localidade','location','text',{required:true})}<label>Texto da notícia (opcional)<textarea name="notes" maxlength="1200" placeholder="Escreva o resumo da etapa para a página inicial…"></textarea></label><button type="button" class="cka-action" data-generate-news>Gerar resumo automático com dados oficiais</button><button class="cka-action primary">Salvar etapa e notícia</button></form>`;
     if(which==='team') host.innerHTML=`<h3>Vincular piloto a uma equipe padrão</h3><form class="cka-form" id="cka-team">${field('Piloto','pilot_id','select',{required:true,options:pilotOpts})}${field('Equipe','team_id','select',{options:teamOpts})}<button class="cka-action primary">Salvar equipe</button></form>`;
     if(which==='pilots') {
       const editOpts='<option value="">＋ Novo piloto</option>'+options(state.pilots,p=>`${p.pilot_number} · ${p.display_name}${p.is_active?'':' (inativo)'}`);
