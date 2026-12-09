@@ -949,6 +949,58 @@ try {
   const gridBox = makePanel('cka-grid', 'Formação do grid', 'Posições de largada da próxima etapa publicada.');
   const photosBox = makePanel('cka-fotos', 'Fotos das etapas', 'Galeria oficial do campeonato.');
   const videosBox = makePanel('cka-videos', 'Vídeos dos pilotos', 'Vídeos publicados no YouTube.');
+  const registrationBox = makePanel('cka-inscricoes-2027', 'Inscrições 2027');
+  const registrationStyle = document.createElement('style');
+  registrationStyle.textContent = ".ficha{display:grid;gap:22px;max-width:900px;margin:auto;padding:clamp(18px,4vw,40px);border:1px solid #394357;border-radius:18px;background:#141c29;color:#f3f5f9}\n.ficha h2,.ficha p{margin:0}.ficha .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.ficha label{display:grid;align-content:start;gap:7px;font-weight:650}.ficha small{color:#bdc8d8;font-size:.82rem;font-weight:400}.ficha input:not([type=radio]){width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #536079;background:#0e1521;color:#fff;font:inherit;color-scheme:dark}.ficha fieldset{display:grid;gap:9px;margin:0;padding:14px;border:1px solid #394357;border-radius:12px}.ficha legend{padding:0 8px;font-size:1.12rem;font-weight:750}.ficha .opcao{display:flex;align-items:center;gap:10px;padding:11px;border-radius:8px;background:#202b3c;cursor:pointer}.ficha .opcao span{display:grid;gap:3px}.ficha input[type=radio]{accent-color:#f3cf65}.ficha .aviso{display:grid;gap:10px;padding:16px;border-left:3px solid #f3cf65;background:#202837;line-height:1.5}.ficha button{justify-self:start;border:0;border-radius:8px;padding:12px 20px;background:#f3cf65;color:#151009;font:inherit;font-weight:800;cursor:pointer}.ficha :focus-visible{outline:2px solid #f3cf65;outline-offset:3px}.ficha .retorno{color:#f3cf65}.ficha .retorno:empty{display:none}@media(max-width:600px){.ficha .campos{grid-template-columns:1fr}}\n\n.cka-registration-hero{position:relative;isolation:isolate;overflow:hidden;margin:18px 0 24px;padding:clamp(24px,5vw,65px);border-radius:18px;border:1px solid #645531;background:linear-gradient(105deg,#0a111c 4%,#101927e8 44%,#10192735 100%),url('assets/cka-banner.png') center/cover;color:#fff}\n.cka-registration-hero::after{content:\"\";position:absolute;inset:0 0 auto auto;width:38%;height:7px;background:#f2ca59;clip-path:polygon(6% 0,100% 0,100% 100%,0 100%)}\n.cka-registration-hero .ey{color:#f2ca59}.cka-registration-hero h1{margin:9px 0;font-size:clamp(36px,7vw,90px);line-height:.95;text-transform:uppercase;font-weight:900;font-style:italic;letter-spacing:-.045em}\n.cka-registration-hero p{color:#e3e9f2;font-size:clamp(14px,2vw,19px);margin:16px 0 22px}.cka-registration-hero button{background:#f2ca59;color:#13171e;border:0;border-radius:8px;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer}\n.cka-registration-hero button:focus-visible{outline:2px solid #fff;outline-offset:4px}.ficha button:disabled{opacity:.65;cursor:wait}\n#cka-inscricoes-2027{scroll-margin-top:125px}\n";
+  document.head.append(registrationStyle);
+  registrationBox.innerHTML = "<form class=\"ficha\" id=\"ficha-cka-2027\">\n  <h2>Dados do piloto</h2>\n  <div class=\"campos\">\n    <label>Nome completo <input name=\"Nome completo\" autocomplete=\"name\" maxlength=\"120\" required></label>\n    <label>Nome na camiseta <input name=\"Nome na camiseta\" maxlength=\"40\" required></label>\n    <label>Data de nascimento <input name=\"Data de nascimento\" type=\"date\" autocomplete=\"bday\" required></label>\n    <label>Número de telefone <input name=\"Número de telefone\" type=\"tel\" autocomplete=\"tel\" maxlength=\"24\" required></label>\n    <label>Indicação para novos pilotos <input name=\"Indicação\" maxlength=\"120\" placeholder=\"Nome de quem indicou\"><small>Preencha se estiver solicitando ingresso no grupo. Sujeito a aprovação.</small></label>\n    <label>Tamanho da camiseta <input name=\"Tamanho da camiseta\" placeholder=\"Ex.: M\" maxlength=\"20\" required></label>\n  </div>\n  <fieldset>\n    <legend>Opções de pagamento</legend>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"1\" required><span><strong>À vista · R$ 400,00</strong><small>Vencimento em 15/12/2026</small></span></label>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"2\"><span><strong>À vista · R$ 450,00</strong><small>Vencimento em 15/01/2027</small></span></label>\n    <label class=\"opcao\"><input type=\"radio\" name=\"Pagamento\" value=\"3\"><span><strong>2 parcelas de R$ 225,00</strong><small>Vencimentos em 15/12/2026 e 15/01/2027</small></span></label>\n  </fieldset>\n  <section class=\"aviso\" aria-label=\"Pagamento e camiseta\">\n    <p><strong>Contato para inscrições:</strong> Alessandro · (61) 99848-1939</p>\n    <p><strong>Chave Pix (CPF):</strong> 855960004-34</p>\n    <p><strong>Importante:</strong> quem não confirmar a inscrição via pagamento até <strong>02/02/2027</strong> corre o risco de ficar sem a camisa de 2027 na etapa de estreia, em <strong>06/03/2027</strong>, e de perder a pontuação bônus pelo uso da camisa.</p>\n  </section>\n  <button type=\"submit\">Enviar inscrição</button>\n  <small>O CKA usará esses dados para administrar a inscrição e entrar em contato com o piloto.</small>\n  <p class=\"retorno\" role=\"status\"></p>\n</form>\n";
+  const registrationForm = registrationBox.querySelector('form');
+  let registrationRequest;
+  registrationForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = registrationForm.querySelector('button');
+    if (submit.disabled) return;
+    const feedback = registrationForm.querySelector('.retorno');
+    const answers = Object.fromEntries([...new FormData(registrationForm)]
+      .map(([key, value]) => [key, value.trim()]));
+    const snapshot = JSON.stringify(answers);
+    if (registrationRequest?.snapshot !== snapshot) {
+      registrationRequest = { snapshot, id: crypto.randomUUID() };
+    }
+    submit.disabled = true;
+    feedback.textContent = 'Enviando inscrição…';
+    try {
+      const { error } = await db.rpc('cka_enviar_inscricao_2027', {
+        p_id: registrationRequest.id, p_respostas: answers
+      });
+      if (error) throw error;
+      if (JSON.stringify(Object.fromEntries([...new FormData(registrationForm)]
+        .map(([key, value]) => [key, value.trim()]))) === snapshot) registrationForm.reset();
+      registrationRequest = null;
+      feedback.textContent = 'Inscrição recebida. A confirmação depende do pagamento e, para novos pilotos, da aprovação do CKA.';
+    } catch (error) {
+      feedback.textContent = error.code === '22023'
+        ? 'Confira os campos, a data de nascimento e o telefone.'
+        : 'Não foi possível confirmar o recebimento. Tente enviar novamente.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  makeTab('cka-inscricoes-2027', 'Inscrições 2027');
+  const registrationBanner = document.createElement('section');
+  registrationBanner.className = 'cka-registration-hero';
+  registrationBanner.setAttribute('aria-labelledby', 'cka-registration-title');
+  registrationBanner.innerHTML = '<div class="ey">Clube Kart dos Amigos</div><h1 id="cka-registration-title">Inscrições 2027</h1><p>Estreia da temporada em 6 de março de 2027.</p><button type="button">Fazer inscrição</button>';
+  if (hero) hero.before(registrationBanner);
+  else main.prepend(registrationBanner);
+  registrationBanner.querySelector('button').addEventListener('click', () => {
+    activate('cka-inscricoes-2027');
+    const panel = registrationBox.closest('.panel');
+    const heading = panel.querySelector('h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  });
   const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
   makeTab('cka-grid', 'Grid'); makeTab('cka-calendario', 'Calendário'); makeTab('cka-fotos', 'Fotos'); makeTab('cka-videos', 'Vídeos'); makeTab('cka-admin', 'Admin');
   const regulationBox = makePanel('cka-regulamento', 'Regulamento do Campeonato', 'Copa Clube Kart dos Amigos 2026 · 19ª edição.');
@@ -1504,13 +1556,70 @@ try {
     adminBox.querySelector('#cka-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)status(adminBox,error.message,true);else renderAdmin();};
   }
   function adminView() {
-    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>Sessão: ${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="race">Resultados</button><button data-admin-tab="grid">Grid</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
+    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>Sessão: ${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="inscricoes">Inscrições 2027</button><button data-admin-tab="race">Resultados</button><button data-admin-tab="grid">Grid</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
     adminBox.querySelector('#cka-logout').onclick=()=>db.auth.signOut().then(()=>{state.admin=false;renderAdmin();});
     adminBox.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminBox.querySelectorAll('[data-admin-tab]').forEach(x=>x.classList.toggle('active',x===b));renderEditor(b.dataset.adminTab);});
     adminBox.querySelector('[data-admin-tab="race"]').click();
   }
+  async function renderRegistrations(host) {
+    host.innerHTML = '<h3>Inscrições 2027</h3><p role="status" aria-live="polite">Carregando inscrições…</p><div></div>';
+    const message = host.querySelector('p');
+    const list = host.lastElementChild;
+    const labels = { recebida: 'Recebida', confirmada: 'Confirmada', cancelada: 'Cancelada' };
+    const { data, error } = await db.from('cka_inscricoes_2027')
+      .select('id,created_at,respostas,status').order('created_at', { ascending: false });
+    if (error) {
+      message.textContent = 'Não foi possível carregar as inscrições.';
+      return;
+    }
+    message.textContent = data.length ? '' : 'Ainda não há inscrições.';
+    const dateFormat = new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+    });
+    for (const registration of data) {
+      const entry = document.createElement('details');
+      entry.className = 'cka-box';
+      const summary = document.createElement('summary');
+      const title = dateFormat.format(new Date(registration.created_at));
+      summary.textContent = title + ' · ' + labels[registration.status];
+      const answers = document.createElement('dl');
+      for (const [label, value] of Object.entries(registration.respostas)) {
+        const term = document.createElement('dt');
+        const answer = document.createElement('dd');
+        term.textContent = label;
+        const paymentLabels = { '1': 'À vista · R$ 400,00', '2': 'À vista · R$ 450,00', '3': '2 × R$ 225,00' };
+        answer.textContent = label === 'Pagamento' ? (paymentLabels[value] ?? String(value)) : String(value ?? '');
+        answers.append(term, answer);
+      }
+      const statusLabel = document.createElement('label');
+      statusLabel.textContent = 'Status ';
+      const select = document.createElement('select');
+      for (const [value, label] of Object.entries(labels)) select.add(new Option(label, value));
+      select.value = registration.status;
+      select.onchange = async () => {
+        select.disabled = true;
+        const next = select.value;
+        const { data: updated, error: updateError } = await db.from('cka_inscricoes_2027')
+          .update({ status: next }).eq('id', registration.id).eq('status', registration.status)
+          .select('status').maybeSingle();
+        if (updateError || !updated) {
+          select.value = registration.status;
+          message.textContent = 'Não foi possível salvar o status. Reabra a aba e tente novamente.';
+        } else {
+          registration.status = updated.status;
+          summary.textContent = title + ' · ' + labels[updated.status];
+          message.textContent = 'Status atualizado.';
+        }
+        select.disabled = false;
+      };
+      statusLabel.append(select);
+      entry.append(summary, answers, statusLabel);
+      list.append(entry);
+    }
+  }
   function renderEditor(which) {
     const host=adminBox.querySelector('#cka-editor'); if(!host)return;
+    if (which === 'inscricoes') return renderRegistrations(host);
     const raceOpts=options(state.races,r=>`Etapa ${r.round_number} · ${r.venue}`), pilotOpts=options(state.pilots.filter(p=>p.is_active),p=>`${p.pilot_number} · ${p.display_name}`), teamOpts='<option value="">Sem equipe / não definida</option>'+options(state.teams,t=>t.name);
     if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta automaticamente 3 pontos. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertência (−3)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="9">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
     if(which==='grid'){
