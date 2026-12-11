@@ -1,18 +1,5 @@
-(async()=>{
-let createClient;
-try {
-  ({ createClient } = await import('https://esm.sh/@supabase/supabase-js@2'));
-} catch (primaryError) {
-  console.warn('CKA: esm.sh indisponível; tentando o CDN alternativo.', primaryError);
-  try {
-    ({ createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
-  } catch (fallbackError) {
-    console.error('CKA: não foi possível carregar supabase-js pelos CDNs disponíveis.', fallbackError);
-    window.ckaMarkLiveDataFailed?.('Não foi possível carregar a biblioteca de conexão. Confira a internet ou bloqueadores de conteúdo e tente novamente.');
-  }
-}
-
 (() => {
+  const createClient = window.supabase?.createClient;
   const config = window.CKA_SUPABASE_CONFIG;
   if (!config?.url || !config?.publishableKey || typeof createClient !== 'function') return;
   const fetchWithTimeout = (input, init = {}) => {
@@ -916,7 +903,7 @@ try {
   const championsBox = makePanel('cka-campeoes', 'Campeões');
   championsBox.innerHTML = `
     <article class="cka-champion-card">
-      <img src="assets/marcelo-albuquerque-cka.png" alt="Marcelo Albuquerque com a camiseta do CKA" width="1086" height="1448">
+      <img loading="lazy" src="assets/marcelo-albuquerque-cka.png" alt="Marcelo Albuquerque com a camiseta do CKA" width="1086" height="1448">
       <div class="cka-champion-copy">
         <p class="cka-champion-season">Temporada 2026</p>
         <h3>Marcelo Albuquerque</h3>
@@ -1848,9 +1835,11 @@ try {
       void loadAdminMedia();
     }
   }
+  document.documentElement.classList.add('cka-shell-ready');
+  document.documentElement.classList.remove('cka-sync-pending');
+  document.getElementById('cka-startup-status')?.remove();
   void refreshPublicData();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshPublicData();});
   window.setInterval(()=>{if(!document.hidden)void refreshPublicData();},30000);
   db.auth.onAuthStateChange((event) => { if(event==='SIGNED_IN'||event==='SIGNED_OUT'){ if(event==='SIGNED_OUT'){state.admin=false;state.initialized=false;} if(document.querySelector('#cka-admin.active')) renderAdmin(); } });
-})();
 })();
