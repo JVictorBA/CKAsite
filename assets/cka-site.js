@@ -978,15 +978,17 @@
         </details>
       </section>
     </div>`;
+  const podiumCards = pilots => `<div class="race-drivers">${pilots.slice(0,3).map((pilot,i)=>`
+        <article><div class="race-photo">${avatarMarkup(pilot)}</div><small>${i+1}º lugar</small>
+        <h3>${html(pilot.display_name)}</h3><span>${html(pilot.teamName)}</span>
+        <strong>${pilot.finalPoints} <small>pts</small></strong></article>`).join('')}</div>`;
   function drawPodium(pilots,year) {
     const podium=homeBox.querySelector('[data-podium]');
     podium.hidden=!pilots.length;
-    replaceHTML(podium,`<span class="race-label">${year===2026?'Resultado final':'Classificação geral'} · ${year}</span>
-      <h2>${year===2026?'Pódio de 2026':'Na liderança'}</h2>
-      <div class="race-drivers">${pilots.slice(0,3).map((pilot,i)=>`
-        <article><div class="race-photo">${avatarMarkup(pilot)}</div><small>${i+1}º lugar</small>
-        <h3>${html(pilot.display_name)}</h3><span>${html(pilot.teamName)}</span>
-        <strong>${pilot.finalPoints} <small>pts</small></strong></article>`).join('')}</div>`);
+    if (year===2026) return replaceHTML(podium,`<span class="race-label">Resultado final · 2026</span><h2>Pódio de 2026</h2>${podiumCards(pilots)}`);
+    const heats=divisions.map(d=>[d.name,pilots.filter(p=>divisionOf(p)===d.code)]).filter(([,members])=>members.length);
+    replaceHTML(podium,`<span class="race-label">Classificação por série · ${year}</span><h2>Na liderança</h2>
+      ${(heats.length?heats:[['Classificação geral',pilots]]).map(([name,members])=>`<h3 class="heat-title">${name}</h3>${podiumCards(members)}`).join('')}`);
   }
   function renderSeason(races,pilots,teams,stagePoints,standings,grid=[]) {
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
@@ -1003,9 +1005,10 @@
     const gridSection=homeBox.querySelector('[data-season-grid]');
     gridSection.hidden=!gridRace;
     if (gridRace) {
-      const line=grid.filter(g=>g.race_id===gridRace.id).sort((a,b)=>a.starting_position-b.starting_position);
+      const line=grid.filter(g=>g.race_id===gridRace.id).map(g=>({...g,pilot:pilots.find(p=>p.id===g.pilot_id)})).filter(g=>g.pilot).sort((a,b)=>a.starting_position-b.starting_position);
+      const heats=[...divisions,{code:'',name:'Série a definir'}].map(d=>[d.name,line.filter(g=>divisionOf(g.pilot)===d.code)]).filter(([,members])=>members.length);
       replaceHTML(gridSection,`<span class="race-label">${gridRace.round_number}ª etapa · ${shortDate(gridRace.race_date)} · ${gridRace.grid_confirmed?'Grid confirmado':'Grid previsto'}</span><h2>Grid de largada</h2>
-        <ol class="season-grid">${line.map(g=>{const pilot=pilots.find(p=>p.id===g.pilot_id);return pilot?`<li><b>${g.starting_position}</b>${avatarMarkup(pilot)}<div>${html(pilot.display_name)}<small>${divisionOf(pilot)?'Série '+divisionOf(pilot):''}</small></div></li>`:'';}).join('')}</ol>`);
+        <div class="season-heats">${heats.map(([name,members])=>`<section><h3 class="heat-title">${name}</h3><ol class="season-grid">${members.map(g=>`<li><b>${g.starting_position}</b>${avatarMarkup(g.pilot)}<div>${html(g.pilot.display_name)}<small>${html(teams.find(t=>t.id===g.pilot.default_team_id)?.name||'')}</small></div></li>`).join('')}</ol></section>`).join('')}</div>`);
     }
     const completed=races.filter(r=>r.status==='completed' && r.results_published);
     const totals=[pilots.length,teams.length,completed.length+' / 11',2027];
@@ -1787,14 +1790,15 @@
     };
   }
 
+  const TEAM_PER_SERIES = 2; // meta do clube, sem bloquear outras formações
   function renderTeams(host, selectedId='') {
-    const teams=state.teams, selected=teams.find(t=>t.id===selectedId), pilots=state.pilots.filter(p=>p.is_active).sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));
+    const teams=state.teams, selected=teams.find(t=>t.id===selectedId), pilots=state.pilots.filter(p=>p.is_active).sort((a,b)=>(divisionOf(a)||'Z').localeCompare(divisionOf(b)||'Z')||a.display_name.localeCompare(b.display_name,'pt-BR'));
     host.innerHTML=`<h3>${selected?'Editar '+html(selected.name):'Nova equipe'}</h3>
       <form class="cka-form" data-team-form>${field('Nome da equipe','name','text',{required:true})}<label><input name="is_active" type="checkbox"> Participa da temporada</label>
       <div class="adm-buttons"><button class="cka-action primary">${selected?'Salvar equipe':'Cadastrar equipe'}</button>${selected?'<button type="button" class="cka-action" data-cancel>Cancelar</button>':''}</div></form>
       <h3>Equipes de 2027 (${teams.length})</h3>
-      ${teams.length?`<div class="adm-teams">${teams.map(team=>{const members=pilots.filter(p=>p.default_team_id===team.id);return `<article class="${team.is_active?'':'is-off'}"><div><strong>${html(team.name)}</strong><small>${members.length} piloto(s)${team.is_active?'':' · Fora da temporada'}</small></div><p>${html(members.map(p=>p.display_name).join(', ')||'Sem pilotos')}</p>${members.length<2?'<small>Com menos de dois pilotos, a equipe pontua com um só por etapa.</small>':''}<button type="button" class="cka-action" data-edit="${html(team.id)}" aria-label="Editar ${html(team.name)}">Editar</button></article>`;}).join('')}</div>`:'<p class="cka-muted">Nenhuma equipe cadastrada.</p>'}
-      ${teams.length&&pilots.length?`<h3>Distribuir pilotos</h3><p class="cka-muted">A mudança é salva na hora. Resultados já lançados mantêm a equipe daquela etapa.</p><div class="adm-list">${pilots.map(p=>`<div class="adm-person">${avatarMarkup(p)}<div><strong>${html(p.display_name)}</strong><small>${divisionOf(p)?'Série '+divisionOf(p):'Série a definir'}</small></div><label><span class="adm-hidden">Equipe de ${html(p.display_name)}</span><select data-assign="${html(p.id)}"><option value="">Sem equipe</option>${options(teams.filter(t=>t.is_active||t.id===p.default_team_id),t=>t.name)}</select></label></div>`).join('')}</div>`:''}`;
+      ${teams.length?`<div class="adm-teams">${teams.map(team=>{const members=pilots.filter(p=>p.default_team_id===team.id);return `<article class="${team.is_active?'':'is-off'}"><div><strong>${html(team.name)}</strong><small>${members.length} piloto(s)${team.is_active?'':' · Fora da temporada'}</small></div><p>${html(members.map(p=>p.display_name).join(', ')||'Sem pilotos')}</p><div class="adm-quota">${divisions.map(d=>{const total=members.filter(p=>divisionOf(p)===d.code).length;return `<span class="${total===TEAM_PER_SERIES?'is-ok':''}">${d.name} <b>${total} de ${TEAM_PER_SERIES}</b></span>`;}).join('')}</div><button type="button" class="cka-action" data-edit="${html(team.id)}" aria-label="Editar ${html(team.name)}">Editar</button></article>`;}).join('')}</div>`:'<p class="cka-muted">Nenhuma equipe cadastrada.</p>'}
+      ${teams.length&&pilots.length?`<h3>Distribuir pilotos</h3><p class="cka-muted">A meta é ter 2 pilotos da Série A e 2 da Série B em cada equipe. É só uma referência: o cadastro aceita outras formações. A mudança é salva na hora. Resultados já lançados mantêm a equipe daquela etapa.</p><div class="adm-list">${pilots.map(p=>`<div class="adm-person">${avatarMarkup(p)}<div><strong>${html(p.display_name)}</strong><small>${divisionOf(p)?'Série '+divisionOf(p):'Série a definir'}</small></div><label><span class="adm-hidden">Equipe de ${html(p.display_name)}</span><select data-assign="${html(p.id)}"><option value="">Sem equipe</option>${options(teams.filter(t=>t.is_active||t.id===p.default_team_id),t=>t.name)}</select></label></div>`).join('')}</div>`:''}`;
     const form=host.querySelector('[data-team-form]');
     form.elements.name.value=selected?.name||'';form.elements.is_active.checked=selected?.is_active ?? true;
     host.querySelector('[data-cancel]')?.addEventListener('click',()=>renderTeams(host));
@@ -1856,42 +1860,49 @@
     if(!pilots.length){host.innerHTML='<h3>Grid e check-in</h3><p class="cka-muted">Cadastre os pilotos para montar o grid.</p>';return;}
     const earlier=races.filter(r=>r.round_number<race.round_number), held=earlier.filter(r=>r.status==='completed'&&r.results_published), waiting=earlier.filter(r=>!held.includes(r));
     const withDiscards=race.round_number>=CKAGrid.DISCARDS_FROM_ROUND;
-    const ranking=driverRanking({pilots,teams:state.teams,stagePoints,standings},held,withDiscards?undefined:0).map(p=>p.id);
+    const heats=[...divisions,{code:'',name:'Série a definir'}].filter(d=>pilots.some(p=>divisionOf(p)===d.code));
+    const heatOf=id=>divisionOf(pilotById.get(id)), heatName=id=>heats.find(d=>d.code===heatOf(id)).name;
+    const ranked=driverRanking({pilots,teams:state.teams,stagePoints,standings},held,withDiscards?undefined:0);
     const attended=(pilotId,round)=>{
       const id=held.find(r=>r.round_number===round).id, result=results.find(r=>r.race_id===id&&r.pilot_id===pilotId);
       return result ? result.status!=='absent' : presence.some(r=>r.race_id===id&&r.pilot_id===pilotId&&r.attendance==='present');
     };
-    const auto=CKAGrid.order({pilotIds:pilots.map(p=>p.id),ranking,rounds:held.map(r=>r.round_number),attended});
-    const reasonOf=new Map(auto.map(item=>[item.id,item.reason==='qualifying'?'Definir pela tomada de tempo':item.reason==='inverted'?`${item.place}º no campeonato`:item.reason==='missed'?`Faltou à ${item.previous}ª etapa · fim do grid`:'Ainda não correu · fim do grid']));
+    // Cada série corre em bateria própria, com grid e classificação próprios.
+    const auto=heats.flatMap(d=>CKAGrid.order({pilotIds:pilots.filter(p=>divisionOf(p)===d.code).map(p=>p.id),ranking:ranked.filter(p=>divisionOf(p)===d.code).map(p=>p.id),rounds:held.map(r=>r.round_number),attended}));
+    const reasonOf=new Map(auto.map(item=>[item.id,item.reason==='qualifying'?'Definir pela tomada de tempo':item.reason==='inverted'?`${item.place}º na ${heatOf(item.id)?heatName(item.id):'classificação'}`:item.reason==='missed'?`Faltou à ${item.previous}ª etapa · fim do grid`:'Ainda não correu · fim do grid']));
     const saved=presence.filter(r=>r.race_id===race.id&&pilotById.has(r.pilot_id)), savedIds=new Set(saved.map(r=>r.pilot_id));
     let rows=[...saved.map(r=>({id:r.pilot_id,attendance:r.attendance,shirt:r.cka_shirt})),...auto.filter(a=>!savedIds.has(a.id)).map(a=>({id:a.id,attendance:'pending',shirt:false}))];
+    rows=heats.flatMap(d=>rows.filter(r=>heatOf(r.id)===d.code));
     let published=savedGrid.some(r=>r.is_published);
     host.innerHTML=`<h3>Grid e check-in</h3>
       <div class="cka-result-toolbar"><label>Etapa<select data-race>${races.map(r=>`<option value="${html(r.id)}" ${r===race?'selected':''}>${r.round_number}ª etapa · ${brDate(r.race_date)} · ${statusLabels[r.status]}</option>`).join('')}</select></label></div>
-      <p class="cka-muted">${held.length?`Classificação invertida: o líder larga em último. Quem faltou à ${held.at(-1).round_number}ª etapa vai para o fim. ${withDiscards?'Os descartes já contam.':'Os descartes só contam para o grid a partir da 6ª etapa.'}`:'Na primeira etapa, a ordem vem da tomada de tempo. Digite a posição de cada piloto.'}</p>
+      <p class="cka-muted">${held.length?`Cada série tem seu grid, pela classificação invertida: o líder da série larga em último. Quem faltou à ${held.at(-1).round_number}ª etapa vai para o fim. ${withDiscards?'Os descartes já contam.':'Os descartes só contam para o grid a partir da 6ª etapa.'}`:'Na primeira etapa, a ordem de cada série vem da tomada de tempo. Digite a posição de cada piloto.'}</p>
       ${waiting.length?`<p class="adm-alert">A ${waiting.map(r=>r.round_number+'ª').join(', ')} etapa ainda não tem resultado publicado. O grid muda depois que você publicar.</p>`:''}
       ${race.status==='completed'?'<p class="adm-alert">Esta etapa já foi realizada. Mudanças aqui não alteram a pontuação.</p>':''}
+      ${heats.some(d=>!d.code)?'<p class="adm-alert">Há piloto sem série. Defina a série em Pilotos para ele entrar na bateria certa.</p>':''}
+      ${heats.length>1?`<div class="adm-heats" role="group" aria-label="Mostrar série"><button type="button" data-heat="all" aria-pressed="true">Todas</button>${heats.map(d=>`<button type="button" data-heat="${d.code}" aria-pressed="false">${d.name}</button>`).join('')}</div>`:''}
       <div class="adm-count" data-count></div>
       <div data-order-note></div>
-      <ol class="adm-grid" data-rows></ol>
+      <div data-rows></div>
       <div class="adm-gridbar"><label><input type="checkbox" data-publish> Mostrar no site</label><button type="button" class="cka-action" data-copy>Copiar grid</button><span data-save role="status"></span></div>`;
     const list=host.querySelector('[data-rows]'), note=host.querySelector('[data-save]'), publish=host.querySelector('[data-publish]');
     publish.checked=published;
-    const running=()=>rows.filter(r=>r.attendance!=='absent');
+    let shown='all';
+    const running=code=>rows.filter(r=>r.attendance!=='absent'&&heatOf(r.id)===code);
     const draw=()=>{
-      const line=running(), total=value=>rows.filter(r=>r.attendance===value).length;
+      const inView=rows.filter(r=>shown==='all'||heatOf(r.id)===shown), total=value=>inView.filter(r=>r.attendance===value).length;
       host.querySelector('[data-count]').innerHTML=`<span><b>${total('present')}</b>Presentes</span><span><b>${total('pending')}</b>A confirmar</span><span><b>${total('absent')}</b>Faltas</span>`;
       const changed=held.length&&rows.some((row,index)=>row.id!==auto[index]?.id);
       host.querySelector('[data-order-note]').innerHTML=changed?'<p class="adm-alert">A ordem está diferente da regra automática. <button type="button" class="cka-action" data-auto>Refazer ordem automática</button></p>':'';
-      list.innerHTML=rows.map(row=>{
+      list.innerHTML=heats.filter(d=>shown==='all'||d.code===shown).map(d=>{const line=running(d.code);return `<h4 class="adm-heat-title">${d.name} <small>${line.length} no grid</small></h4><ol class="adm-grid">${rows.filter(r=>heatOf(r.id)===d.code).map(row=>{
         const pilot=pilotById.get(row.id), position=line.indexOf(row)+1, name=html(pilot.display_name);
         return `<li data-id="${html(row.id)}" class="is-${row.attendance}">
           ${position?`<input class="adm-pos" type="number" inputmode="numeric" min="1" max="${line.length}" value="${position}" data-pos aria-label="Posição de largada de ${name}">`:'<span class="adm-pos">—</span>'}
           ${avatarMarkup(pilot)}
-          <div class="adm-who"><strong>${name}</strong><small>#${pilot.pilot_number}${divisionOf(pilot)?' · Série '+divisionOf(pilot):''} · ${html(reasonOf.get(row.id))}</small></div>
+          <div class="adm-who"><strong>${name}</strong><small>#${pilot.pilot_number} · ${html(reasonOf.get(row.id))}</small></div>
           <div class="adm-move"><button type="button" data-move="-1" aria-label="Subir ${name}" ${position>1?'':'disabled'}>▲</button><button type="button" data-move="1" aria-label="Descer ${name}" ${position&&position<line.length?'':'disabled'}>▼</button></div>
           <div class="adm-call"><button type="button" data-set="present" aria-pressed="${row.attendance==='present'}" aria-label="${name} está presente">Presente</button><button type="button" data-set="absent" aria-pressed="${row.attendance==='absent'}" aria-label="${name} faltou">Faltou</button><label><input type="checkbox" data-shirt ${row.shirt?'checked':''} ${row.attendance==='present'?'':'disabled'} aria-label="${name} está com a camiseta do CKA">Camiseta</label></div></li>`;
-      }).join('');
+      }).join('')}</ol>`;}).join('');
     };
     let timer=0, saving=null, dirty=false;
     const flush=()=>{
@@ -1923,16 +1934,17 @@
     };
     const changed=()=>{dirty=checkinDirty=true;draw();note.textContent='Salvando…';window.clearTimeout(timer);timer=window.setTimeout(()=>void flush(),600);};
     const moveTo=(row,position)=>{
-      const others=running().filter(item=>item!==row), target=others[position-1], last=others.at(-1);
+      const others=running(heatOf(row.id)).filter(item=>item!==row), target=others[position-1], last=others.at(-1);
       rows=rows.filter(item=>item!==row);
       rows.splice(target?rows.indexOf(target):last?rows.indexOf(last)+1:0,0,row);
+      rows=heats.flatMap(d=>rows.filter(r=>heatOf(r.id)===d.code));
       changed();
     };
     list.onclick=event=>{
       const button=event.target.closest('button'), item=event.target.closest('li');if(!button||!item)return;
       const row=rows.find(r=>r.id===item.dataset.id), selector=button.dataset.set?`[data-set="${button.dataset.set}"]`:`[data-move="${button.dataset.move}"]`;
       if(button.dataset.set){row.attendance=row.attendance===button.dataset.set?'pending':button.dataset.set;if(row.attendance!=='present')row.shirt=false;changed();}
-      else moveTo(row,running().indexOf(row)+1+Number(button.dataset.move));
+      else moveTo(row,running(heatOf(row.id)).indexOf(row)+1+Number(button.dataset.move));
       list.querySelector(`li[data-id="${CSS.escape(row.id)}"] ${selector}`)?.focus({preventScroll:true});
     };
     list.onchange=event=>{
@@ -1940,13 +1952,18 @@
       if(event.target.matches('[data-shirt]')){row.shirt=event.target.checked;changed();}
       if(event.target.matches('[data-pos]')){
         const position=Number(event.target.value);
-        if(Number.isInteger(position)&&position>=1)moveTo(row,Math.min(position,running().length));else draw();
+        if(Number.isInteger(position)&&position>=1)moveTo(row,Math.min(position,running(heatOf(row.id)).length));else draw();
       }
     };
     host.querySelector('[data-order-note]').onclick=event=>{
       if(!event.target.closest('[data-auto]'))return;
       rows=auto.map(item=>rows.find(r=>r.id===item.id));changed();
     };
+    host.querySelectorAll('[data-heat]').forEach(button=>button.onclick=()=>{
+      shown=button.dataset.heat;
+      host.querySelectorAll('[data-heat]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      draw();
+    });
     publish.onchange=()=>{published=publish.checked;changed();};
     host.querySelector('[data-race]').onchange=async event=>{
       const next=event.target.value;
@@ -1954,7 +1971,7 @@
       void renderCheckin(host,next);
     };
     host.querySelector('[data-copy]').onclick=async()=>{
-      const text=`GRID · ${race.round_number}ª etapa CKA · ${brDate(race.race_date)}\n`+running().map((row,index)=>`${index+1}º ${pilotById.get(row.id).display_name}`).join('\n');
+      const text=`GRID · ${race.round_number}ª etapa CKA · ${brDate(race.race_date)}\n`+heats.map(d=>[d,running(d.code)]).filter(([,line])=>line.length).map(([d,line])=>`\n*${d.name}*\n`+line.map((row,index)=>`${index+1}º ${pilotById.get(row.id).display_name}`).join('\n')).join('\n');
       try{await navigator.clipboard.writeText(text);status(adminBox,'Grid copiado. Cole no WhatsApp.');}catch{status(adminBox,'O navegador não permitiu copiar o grid.',true);}
     };
     draw();
@@ -1973,7 +1990,7 @@
       return `<option ${race ? 'value="'+html(race.id)+'"' : 'value="" disabled'}>${index+1}ª etapa · ${brDate(raceDate(index+1))}${race ? '' : ' · definir horário no Calendário'}</option>`;
     }).join('');
     const pilotOpts=options(state.pilots.filter(p=>p.is_active),p=>`${divisionOf(p) || "—"} · ${p.pilot_number} · ${p.display_name}`);
-    if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta 3 pontos e as demais punições descontam o valor informado. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertências (−3 cada)</th><th>Outra punição (pontos)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="10">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
+    if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. Cada série tem suas próprias posições, começando do 1º lugar. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta 3 pontos e as demais punições descontam o valor informado. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertências (−3 cada)</th><th>Outra punição (pontos)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="10">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
     if(which==='media') host.innerHTML=`<h3>Publicar foto ou link do YouTube</h3><p class="cka-muted">Selecione várias imagens de uma vez. Cada arquivo será cadastrado na etapa escolhida.</p><form class="cka-form" id="cka-media">${field('Etapa','race_id','select',{required:true,options:raceOpts})}${field('Tipo','media_type','select',{options:'<option value="photo">Foto</option><option value="youtube">YouTube</option>'})}${field('Título (opcional; aplicado às imagens)','title','text')}${field('Descrição','description')}${field('Piloto relacionado (opcional)','pilot_id','select',{options:'<option value="">Não relacionado</option>'+pilotOpts})}${field('Arquivos de imagem (selecione várias)','image','file',{accept:'image/jpeg,image/png,image/webp',multiple:true})}${field('Link do YouTube','youtube_url','url')}<label style="display:flex;align-items:center;gap:8px"><input name="is_published" type="checkbox"> Publicar imediatamente</label><button class="cka-action primary">Salvar mídia</button></form><h3>Fotos e vídeos cadastrados</h3><div class="cka-media-bulk-actions"><label style="display:flex;align-items:center;gap:8px"><input class="cka-media-select" type="checkbox" data-select-all-media> Selecionar todos</label><button type="button" class="cka-action cka-delete-media" data-delete-selected-media disabled>Excluir selecionados</button></div><div class="cka-admin-media-list" data-admin-media-list aria-live="polite"><p class="cka-muted">Carregando mídias…</p></div>`;
     if(focusRaceId&&which==='race')host.querySelector('[name="race_id"]').value=focusRaceId;
     bindEditor(which,host);
@@ -2007,7 +2024,16 @@
         const warning=adjustments.find(a=>a.kind==='penalty'&&a.reason_code==='warning');
         const other=adjustments.find(a=>a.kind==='penalty'&&a.reason_code==='other_penalty');
         const lap=data.best_lap_ms?`${String(Math.floor(data.best_lap_ms/60000)).padStart(2,'0')}:${String(Math.floor(data.best_lap_ms/1000)%60).padStart(2,'0')}.${String(data.best_lap_ms%1000).padStart(3,'0')}`:'';
-        rows.insertAdjacentHTML('beforeend',`<tr data-pilot-id="${html(pilotId)}"><td class="cka-pilot-cell">${html(pilot.display_name)}</td><td><select name="team_id">${teamOptions}</select></td><td><select name="status"><option value="finished">Concluiu</option><option value="dnf">Abandonou</option><option value="dns">Não largou</option><option value="absent">Ausente</option><option value="disqualified">Desclassificado</option></select></td><td><input name="finish_position" type="number" min="1" placeholder="—"></td><td><input name="best_lap" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 0103607"></td><td><input name="gap_display" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 6981 ou 1 volta"></td><td><input class="cka-check" name="cka_shirt" type="checkbox" aria-label="Camisa CKA, mais 5 pontos"></td><td><select name="warning" aria-label="Advertências, menos 3 pontos cada"><option value="0">Nenhuma</option><option value="1">1 (−3)</option><option value="2">2 (−6)</option><option value="3">3 (−9)</option></select></td><td><input name="other_penalty" type="number" min="0" max="99" placeholder="0" aria-label="Pontos perdidos por outra punição"></td><td><button class="cka-action" type="button" data-remove-pilot>Remover</button></td></tr>`);
+        const series=data.series_code||divisionOf(pilot), heat=series||'Z';
+        rows.querySelector('.cka-result-empty')?.closest('tr').remove();
+        if(!rows.querySelector(`[data-heat-row="${heat}"]`)){
+          const later=[...rows.querySelectorAll('[data-heat-row]')].find(item=>item.dataset.heatRow>heat);
+          const title=`<tr class="adm-heat-row" data-heat-row="${heat}"><th colspan="10">${series?'Série '+series:'Série a definir'}</th></tr>`;
+          later?later.insertAdjacentHTML('beforebegin',title):rows.insertAdjacentHTML('beforeend',title);
+        }
+        const nextHeat=[...rows.querySelectorAll('[data-heat-row]')].find(item=>item.dataset.heatRow>heat);
+        const place=markup=>nextHeat?nextHeat.insertAdjacentHTML('beforebegin',markup):rows.insertAdjacentHTML('beforeend',markup);
+        place(`<tr data-pilot-id="${html(pilotId)}" data-series="${series}"><td class="cka-pilot-cell">${html(pilot.display_name)}</td><td><select name="team_id">${teamOptions}</select></td><td><select name="status"><option value="finished">Concluiu</option><option value="dnf">Abandonou</option><option value="dns">Não largou</option><option value="absent">Ausente</option><option value="disqualified">Desclassificado</option></select></td><td><input name="finish_position" type="number" min="1" placeholder="—"></td><td><input name="best_lap" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 0103607"></td><td><input name="gap_display" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 6981 ou 1 volta"></td><td><input class="cka-check" name="cka_shirt" type="checkbox" aria-label="Camisa CKA, mais 5 pontos"></td><td><select name="warning" aria-label="Advertências, menos 3 pontos cada"><option value="0">Nenhuma</option><option value="1">1 (−3)</option><option value="2">2 (−6)</option><option value="3">3 (−9)</option></select></td><td><input name="other_penalty" type="number" min="0" max="99" placeholder="0" aria-label="Pontos perdidos por outra punição"></td><td><button class="cka-action" type="button" data-remove-pilot>Remover</button></td></tr>`);
         const tr=rows.querySelector(`tr[data-pilot-id="${CSS.escape(pilotId)}"]`);
         tr.querySelector('[name="team_id"]').value=data.team_id||pilot.default_team_id||'';
         tr.querySelector('[name="status"]').value=data.status||'finished';
@@ -2033,7 +2059,7 @@
         if(!select.value){rows.innerHTML='<tr><td class="cka-result-empty" colspan="10">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr>';return;}
         const raceId=select.value;
         const [result,adjustmentResult]=await Promise.all([
-          db.from('cka_race_results').select('pilot_id,team_id,status,finish_position,best_lap_ms,gap_display').eq('race_id',raceId),
+          db.from('cka_race_results').select('pilot_id,team_id,series_code,status,finish_position,best_lap_ms,gap_display').eq('race_id',raceId),
           db.from('cka_race_adjustments').select('pilot_id,kind,reason_code,points').eq('race_id',raceId)
         ]);
         if(result.error||adjustmentResult.error){rows.innerHTML='';return status(adminBox,(result.error||adjustmentResult.error).message,true);}
@@ -2057,18 +2083,19 @@
           status(adminBox,'Rascunho recuperado neste navegador. Confira os dados antes de salvar.');
         }
         let fromCheckin=0;
-        if(!results.length&&!recoveredDraft){
+        const currentRace=state.races.find(item=>item.id===raceId);
+        if(!recoveredDraft&&!currentRace?.results_published){
           const checkin=await db.from('cka_grid_presenca').select('pilot_id,cka_shirt').eq('race_id',raceId).eq('attendance','present').order('planned_position');
           if(select.value!==raceId)return;
-          for(const item of checkin.data||[]){
+          for(const item of (checkin.data||[]).filter(entry=>!added.has(entry.pilot_id))){
             rowMarkup(item.pilot_id,{},item.cka_shirt?[{kind:'bonus',reason_code:'cka_shirt'}]:[]);
-            fromCheckin=rows.children.length;
+            fromCheckin++;
           }
         }
         if(!rows.children.length)rows.innerHTML='<tr><td class="cka-result-empty" colspan="10">Nenhum resultado cadastrado nesta etapa. Adicione os pilotos para começar.</td></tr>';
         if(!recoveredDraft){
           const selectedRace=state.races.find(item=>item.id===raceId);
-          status(adminBox,fromCheckin?`${fromCheckin} piloto(s) presentes no check-in. Informe a posição de chegada de cada um.`:selectedRace?.results_published?'Etapa publicada. Ao salvar, as alterações serão recalculadas na classificação.':'Etapa em rascunho: para exibir os resultados e atualizar os pontos, marque “Publicar etapa após salvar”.');
+          status(adminBox,fromCheckin?`${fromCheckin} piloto(s) presentes no check-in. Informe a posição de chegada dentro de cada série.`:selectedRace?.results_published?'Etapa publicada. Ao salvar, as alterações serão recalculadas na classificação.':'Etapa em rascunho: para exibir os resultados e atualizar os pontos, marque “Publicar etapa após salvar”.');
         }
       };
       const parseLap=value=>{
@@ -2104,9 +2131,15 @@
       };
       form.onsubmit=async e=>{
         e.preventDefault();
-        const race=state.races.find(x=>x.id===select.value),trs=[...rows.querySelectorAll('tr[data-pilot-id]')];
+        const race=state.races.find(x=>x.id===select.value),allRows=[...rows.querySelectorAll('tr[data-pilot-id]')];
         if(!race)return status(adminBox,'Selecione uma etapa.',true);
-        if(!trs.length)return status(adminBox,'Adicione pelo menos um piloto antes de salvar.',true);
+        if(!allRows.length)return status(adminBox,'Adicione pelo menos um piloto antes de salvar.',true);
+        // Uma série que ainda não correu fica de fora do rascunho, mas precisa estar completa para publicar.
+        const heatLabel=code=>code?'Série '+code:'Série a definir';
+        const waitingHeats=[...new Set(allRows.map(tr=>tr.dataset.series))].filter(code=>allRows.filter(tr=>tr.dataset.series===code).every(tr=>tr.querySelector('[name="status"]').value==='finished'&&!tr.querySelector('[name="finish_position"]').value));
+        const trs=allRows.filter(tr=>!waitingHeats.includes(tr.dataset.series)), waitingIds=new Set(allRows.filter(tr=>!trs.includes(tr)).map(tr=>tr.dataset.pilotId));
+        if(!trs.length)return status(adminBox,'Informe as posições de chegada antes de salvar.',true);
+        if(waitingHeats.length&&(form.elements.publish.checked||race.results_published))return status(adminBox,`Falta o resultado da ${waitingHeats.map(heatLabel).join(' e da ')}. Para guardar só uma série, desmarque “Publicar etapa após salvar”.`,true);
         for(const tr of trs){
           const pilot=pilotById(tr.dataset.pilotId),stat=tr.querySelector('[name="status"]').value,pos=tr.querySelector('[name="finish_position"]').value,lapText=tr.querySelector('[name="best_lap"]').value.trim(),lapMs=lapText?parseLap(lapText):null,gap=parseGap(tr.querySelector('[name="gap_display"]').value);
           if(stat==='finished'&&!Number(pos))return status(adminBox,`Informe a posição de ${pilot.display_name}.`,true);
@@ -2117,22 +2150,22 @@
         }
         const prepared=trs.map(tr=>{
           const pilot=pilotById(tr.dataset.pilotId),stat=tr.querySelector('[name="status"]').value,lapText=tr.querySelector('[name="best_lap"]').value.trim(),gap=parseGap(tr.querySelector('[name="gap_display"]').value),shirt=tr.querySelector('[name="cka_shirt"]').checked,warning=Number(tr.querySelector('[name="warning"]').value),other=Math.trunc(Number(tr.querySelector('[name="other_penalty"]').value))||0;
-          const row={season_id:race.season_id,race_id:race.id,pilot_id:pilot.id,team_id:tr.querySelector('[name="team_id"]').value||null,status:stat,finish_position:stat==='finished'?(Number(tr.querySelector('[name="finish_position"]').value)||null):null,best_lap_ms:lapText?parseLap(lapText):null,...gap};
+          const row={season_id:race.season_id,race_id:race.id,pilot_id:pilot.id,team_id:tr.querySelector('[name="team_id"]').value||null,series_code:tr.dataset.series||null,status:stat,finish_position:stat==='finished'?(Number(tr.querySelector('[name="finish_position"]').value)||null):null,best_lap_ms:lapText?parseLap(lapText):null,...gap};
           return {pilot,row,shirt,warning,other};
         });
         const positions=new Map();
         for(const item of prepared){
           const position=item.row.finish_position;
           if(position==null)continue;
-          const previous=positions.get(position);
-          if(previous)return status(adminBox,`A posição ${position}º está atribuída a dois pilotos: ${previous} e ${item.pilot.display_name}. Corrija antes de salvar.`,true);
-          positions.set(position,item.pilot.display_name);
+          const key=`${item.row.series_code||''}:${position}`,previous=positions.get(key);
+          if(previous)return status(adminBox,`Na ${heatLabel(item.row.series_code)}, a posição ${position}º está atribuída a dois pilotos: ${previous} e ${item.pilot.display_name}. Corrija antes de salvar.`,true);
+          positions.set(key,item.pilot.display_name);
         }
         const {data:currentRows,error:currentRowsError}=await db.from('cka_race_results').select('*').eq('race_id',race.id);
         if(currentRowsError)return status(adminBox,`Não foi possível conferir os resultados já salvos: ${currentRowsError.message}`,true);
         const currentByPilot=new Map((currentRows||[]).map(row=>[row.pilot_id,row]));
         const preparedByPilot=new Map(prepared.map(item=>[item.pilot.id,item]));
-        const removedRows=(currentRows||[]).filter(row=>!preparedByPilot.has(row.pilot_id));
+        const removedRows=(currentRows||[]).filter(row=>!preparedByPilot.has(row.pilot_id)&&!waitingIds.has(row.pilot_id));
         const removedIds=removedRows.map(row=>row.pilot_id);
         const shiftedRows=(currentRows||[]).filter(row=>{
           const next=preparedByPilot.get(row.pilot_id);
@@ -2181,7 +2214,8 @@
         if(form.elements.publish.checked)Object.assign(race,{results_published:true,status:'completed'});
         const synced=await refreshPublicData();
         if(synced)clearDraft(race.id);
-        status(adminBox,synced?(published?`${saved} resultado(s) salvos e publicados. Classificações, pontos, vitórias, pódios, equipes, resultados e calendário foram atualizados.`:`${saved} resultado(s) salvos como rascunho. Para atualizar a área pública, marque “Publicar etapa após salvar”. A camisa aplica +5 e a advertência segue a regra dos descartes.`):`Resultados gravados, mas não consegui atualizar a visualização pública: ${publicState.error?.message||'erro de conexão'}.`,!synced);
+        const waitingNote=waitingHeats.length?` A ${waitingHeats.map(heatLabel).join(' e a ')} ainda não tem resultado.`:'';
+        status(adminBox,synced?(published?`${saved} resultado(s) salvos e publicados. Classificações, pontos, vitórias, pódios, equipes, resultados e calendário foram atualizados.`:`${saved} resultado(s) salvos como rascunho.${waitingNote} Para atualizar a área pública, marque “Publicar etapa após salvar”. A camisa aplica +5 e a advertência segue a regra dos descartes.`):`Resultados gravados, mas não consegui atualizar a visualização pública: ${publicState.error?.message||'erro de conexão'}.`,!synced);
       };
       select.dispatchEvent(new Event('change'));
       return;

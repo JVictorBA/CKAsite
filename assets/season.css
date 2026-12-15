@@ -424,3 +424,22 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
 .season-grid small{display:block;margin-top:4px;font-weight:400}
 #cka-inicio-2027 .season-grid{padding-bottom:22px}
 @media(max-width:560px){#cka-inicio-2027 .season-grid{grid-template-columns:1fr}.season-grid li:nth-child(even){top:0}}
+
+/* Baterias separadas por série */
+@layer racePages {
+  #cka-admin .adm-heat-title{display:flex;justify-content:space-between;align-items:baseline;margin:24px 0 0;padding-bottom:8px;border-bottom:3px solid #f36123;color:var(--ink);font:800 22px Roster,Arial}
+  .adm-heat-title small{color:var(--secondary);font:400 14px Arial}
+  .adm-heats{display:flex;gap:8px;margin:16px 0}
+  #cka-admin .adm-heats button{flex:1;max-width:180px;min-height:46px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);font:bold 15px Arial;cursor:pointer}
+  #cka-admin .adm-heats button[aria-pressed=true]{background:#173e63;color:#fff;border-color:#f36123}
+  .adm-quota{display:flex;gap:8px;flex-wrap:wrap}
+  .adm-quota span{padding:6px 10px;border:1px solid var(--rule);border-radius:6px;color:var(--secondary);font-size:13px}
+  .adm-quota b{color:var(--ink)}
+  .adm-quota .is-ok{border-color:#1f9a5c}
+  #cka-admin .adm-heat-row th{background:var(--field)!important;color:var(--ink)!important;font:800 17px Roster,Arial!important;text-transform:none;letter-spacing:0;border-left:4px solid #f36123!important}
+}
+#cka-inicio-2027 .heat-title{margin:22px 0 14px;font:italic 900 30px/1 Race;text-transform:uppercase;color:var(--ink)}
+.season-heats{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+#cka-inicio-2027 .season-heats .season-grid{grid-template-columns:1fr;padding:0}
+#cka-inicio-2027 .season-heats .season-grid li:nth-child(even){top:0}
+@media(max-width:760px){.season-heats{grid-template-columns:1fr}}
