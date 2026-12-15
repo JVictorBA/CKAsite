@@ -892,6 +892,9 @@
     main.append(s); return s.querySelector('.cka-content');
   }
   function activate(id) {
+    if (id === 'cka-sobre' || location.hash === '#sobre-nos') {
+      history.replaceState(null, '', location.pathname + location.search + (id === 'cka-sobre' ? '#sobre-nos' : ''));
+    }
     document.querySelectorAll('.tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.panel === id));
     document.querySelectorAll('main .panel').forEach(s => s.classList.toggle('active', s.id === id));
     if (id === 'cka-grid') renderPublicGrid();
@@ -1067,13 +1070,33 @@
   archiveSections[0].section.append(profilesDisclosure);
   selectArchiveSection(archiveSections[0]);
   makeTab('cka-historico', 'Campeonatos anteriores');
-  activate('cka-inicio-2027');
+  const storyBox = makePanel('cka-sobre', 'Sobre nós');
+  storyBox.innerHTML = `
+    <article class="club-story">
+      <div class="club-copy">
+        <span class="race-label">Clube Kart dos Amigos · Desde 2007</span>
+        <h1>Uma brincadeira<br>que virou <em>coisa séria.</em></h1>
+        <p>Em 2007, um grupo de amigos apaixonados por kart se reuniu em Brasília para dar umas voltas. Bastou a primeira bandeirada para surgir a pergunta que, até hoje, mantém o clube na pista. <strong>“Quando é a próxima?”</strong></p>
+        <p>Vieram as revanches, as disputas por centésimos e as conversas depois da corrida, quando cada um tinha uma versão diferente da mesma ultrapassagem. Os encontros ganharam calendário, regulamento e uma tabela de pontos. Assim nasceu o Clube Kart dos Amigos.</p>
+        <p>Em 2027, o CKA chega à <strong>20ª edição do campeonato</strong>. São 11 etapas e duas séries para reunir quem já conhece cada curva e quem está descobrindo o kart. E, quando os capacetes saem, a gente volta a ser aquela turma de 2007, combinando a próxima corrida.</p>
+      </div>
+      <figure>
+        <img loading="lazy" src="assets/alessandro-soares-cka.png" width="1086" height="1448" alt="Alessandro Soares com a camiseta do Clube Kart dos Amigos">
+        <figcaption><span>Presidente do CKA</span>Alessandro Soares</figcaption>
+      </figure>
+    </article>`;
+  const storyTab = makeTab('cka-sobre', 'Sobre nós');
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#sobre-nos') activate('cka-sobre');
+  });
+  activate(location.hash === '#sobre-nos' ? 'cka-sobre' : 'cka-inicio-2027');
   homeBox.querySelector('[data-archive]').onclick = () => {
     activate('cka-historico');
     archiveBox.querySelector('details').open=true;
     selectArchiveSection(archiveSections[0]);
     window.scrollTo(0,0);
   };
+  if (location.hash === '#sobre-nos') storyTab.scrollIntoView({block:'nearest',inline:'nearest'});
   const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
   makeTab('cka-admin', 'Admin');
   const state = { admin: false, user: null, races: [], pilots: [], teams: [], initialized: false, editingPilotId: null };

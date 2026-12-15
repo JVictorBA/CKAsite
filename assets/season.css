@@ -92,3 +92,20 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
 #cka-inicio-2027 .race-intro a{padding:13px 10px;font-size:12px}
 .race-actions{gap:6px}
 }
+
+#cka-sobre > .head{display:none!important}
+#cka-sobre{--accent:#ff9761;--story-ink:#f2f6fb}
+.cka-light-theme #cka-sobre{--accent:#ba400d;--story-ink:#142d47}
+.club-story{display:grid;grid-template-columns:1.4fr 1fr;gap:6%;align-items:center;width:min(1180px,96%);margin:clamp(28px,5vw,72px) auto}
+#cka-sobre .club-copy h1{font:italic 900 clamp(46px,5.4vw,80px)/.98 Race,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.02em;margin:16px 0 26px;color:var(--story-ink)!important}
+.club-copy em{color:var(--accent)}
+#cka-sobre .club-copy p{color:var(--story-ink)!important;font:400 clamp(16px,1.24vw,18px)/1.65 Arial,sans-serif;margin:0 0 16px}
+.club-story figure{position:relative;margin:0;overflow:hidden;border-radius:18px;background:#101b2a}
+.club-story img{display:block;width:100%;height:auto}
+.club-story figcaption{position:absolute;inset:auto 0 0;padding:32% 7% 8%;background:linear-gradient(transparent,#071528 87%);color:white;font:italic 900 clamp(32px,3.2vw,50px)/1 Race,sans-serif}
+.club-story figcaption span{display:block;margin-bottom:10px;font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#ffab78}
+@media(max-width:780px){
+  .club-story{display:flex;flex-direction:column;gap:12px}
+  .club-story figure{width:min(100%,400px)}
+  .club-story .race-label{letter-spacing:1px}
+}
