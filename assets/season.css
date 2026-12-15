@@ -443,3 +443,15 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
 #cka-inicio-2027 .season-heats .season-grid{grid-template-columns:1fr;padding:0}
 #cka-inicio-2027 .season-heats .season-grid li:nth-child(even){top:0}
 @media(max-width:760px){.season-heats{grid-template-columns:1fr}}
+
+/* Nova logo do CKA */
+@layer racePages {
+  html header.top .brand img.cka-main-logo{width:auto!important;height:108px!important;align-self:flex-start;margin:0 0 -50px!important;filter:drop-shadow(0 5px 10px rgba(5,15,30,.38))!important}
+  .intro-logo{float:right;width:min(22vw,300px);height:auto;margin:-34px -14px 0 24px;filter:drop-shadow(0 12px 28px rgba(5,15,30,.55))}
+  .club-logo{display:block;width:min(80%,360px);height:auto;margin:clamp(20px,3vw,40px) auto 0}
+  #cka-sobre .club-copy .club-motto{margin:26px 0 0!important;padding-left:18px;border-left:5px solid var(--accent);color:var(--accent)!important;font:italic 900 clamp(26px,2.5vw,36px)/1.05 Race,Impact,sans-serif!important;text-transform:uppercase}
+  @media(max-width:760px){
+    html header.top .brand img.cka-main-logo{height:68px!important;margin:0!important}
+    .intro-logo{display:none}
+  }
+}

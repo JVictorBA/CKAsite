@@ -705,7 +705,7 @@
   `;
   const brandLabel=document.querySelector('.top .brand span');
   const brandLogo=document.querySelector('.top .brand img');
-  if(brandLogo){brandLogo.src='assets/cka-logo-principal.png';brandLogo.alt='CKA — Clube Kart dos Amigos';brandLogo.classList.add('cka-main-logo');}
+  if(brandLogo){brandLogo.src='assets/cka-emblema.png';brandLogo.alt='CKA — Clube Kart dos Amigos';brandLogo.classList.add('cka-main-logo');}
   if(brandLabel)brandLabel.innerHTML='<small class="cka-brand-season">TEMPORADA 2027</small>';
   document.head.append(style);
 
@@ -950,6 +950,7 @@
   const stats = [['capacete','Pilotos cadastrados'],['equipe','Equipes'],['bandeira','Etapas realizadas'],['trofeu','Temporada']];
   homeBox.innerHTML = `
     <div class="race-intro"><div class="race-width">
+      <img class="intro-logo" src="assets/cka-logo-2027.webp" width="900" height="884" alt="CKA, Clube Kart dos Amigos">
       <span class="race-label">Brasília · Campeonato 2027</span>
       <h1>Mais que<br>uma <em>corrida.</em></h1>
       <p>Inscrições abertas para a temporada 2027 do Clube Kart dos Amigos. São 11 etapas de março a novembro.</p>
@@ -1093,13 +1094,16 @@
   makeTab('cka-historico', 'Campeonatos anteriores');
   const storyBox = makePanel('cka-sobre', 'Sobre nós');
   storyBox.innerHTML = `
+    <img class="club-logo" src="assets/cka-logo-2027.webp" width="900" height="884" alt="Logo do CKA, Clube Kart dos Amigos">
     <article class="club-story">
       <div class="club-copy">
         <span class="race-label">Clube Kart dos Amigos · Desde 2007</span>
         <h1>Uma brincadeira<br>que virou <em>coisa séria.</em></h1>
-        <p>Em 2007, um grupo de amigos apaixonados por kart se reuniu em Brasília para dar umas voltas. Bastou a primeira bandeirada para surgir a pergunta que, até hoje, mantém o clube na pista. <strong>“Quando é a próxima?”</strong></p>
-        <p>Vieram as revanches, as disputas por centésimos e as conversas depois da corrida, quando cada um tinha uma versão diferente da mesma ultrapassagem. Os encontros ganharam calendário, regulamento e uma tabela de pontos. Assim nasceu o Clube Kart dos Amigos.</p>
-        <p>Em 2027, o CKA chega à <strong>20ª edição do campeonato</strong>. São 11 etapas e duas séries para reunir quem já conhece cada curva e quem está descobrindo o kart. E, quando os capacetes saem, a gente volta a ser aquela turma de 2007, combinando a próxima corrida.</p>
+        <p>O Clube Kart dos Amigos teve seu início em <strong>1º de julho de 2007</strong>, quando um grupo de amigos de infância foi comemorar o aniversário do Marcelo Taz numa corrida de kart no Free Kart. No ano seguinte, o Marcelo organizou o 1º campeonato de kart, que foi batizado como Clube Kart dos Amigos.</p>
+        <p>Desde então, essa brincadeira tornou-se séria, e o clube disputa suas acirradas etapas entre seus pilotos por intermédio de um emocionante campeonato todos os anos.</p>
+        <p>Os participantes são pessoas que buscam no kartismo uma forma de lazer. A filosofia do grupo é reunir amigos para realizar uma competição organizada e acirrada, sem, contudo, perder nosso foco principal, que é a amizade e a diversão.</p>
+        <p>Em 2027, completamos <strong>20 anos de história</strong>. Seremos 40 pilotos na pista, divididos em duas categorias.</p>
+        <p class="club-motto">Aqui a amizade está acima da competitividade!</p>
       </div>
       <figure>
         <img loading="lazy" src="assets/alessandro-soares-cka.png" width="1086" height="1448" alt="Alessandro Soares com a camiseta do Clube Kart dos Amigos">
