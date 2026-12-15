@@ -705,7 +705,7 @@
   `;
   const brandLabel=document.querySelector('.top .brand span');
   const brandLogo=document.querySelector('.top .brand img');
-  if(brandLogo){brandLogo.src='assets/cka-emblema.png';brandLogo.alt='CKA — Clube Kart dos Amigos';brandLogo.classList.add('cka-main-logo');}
+  if(brandLogo){brandLogo.src='assets/cka-logo-topo.webp';brandLogo.alt='CKA — Clube Kart dos Amigos';brandLogo.classList.add('cka-main-logo');}
   if(brandLabel)brandLabel.innerHTML='<small class="cka-brand-season">TEMPORADA 2027</small>';
   document.head.append(style);
 
@@ -950,7 +950,7 @@
   const stats = [['capacete','Pilotos cadastrados'],['equipe','Equipes'],['bandeira','Etapas realizadas'],['trofeu','Temporada']];
   homeBox.innerHTML = `
     <div class="race-intro"><div class="race-width">
-      <img class="intro-logo" src="assets/cka-logo-2027.webp" width="900" height="884" alt="CKA, Clube Kart dos Amigos">
+      <img class="intro-logo" src="assets/cka-logo-hd.webp" width="1000" height="649" alt="CKA, Clube Kart dos Amigos">
       <span class="race-label">Brasília · Campeonato 2027</span>
       <h1>Mais que<br>uma <em>corrida.</em></h1>
       <p>Inscrições abertas para a temporada 2027 do Clube Kart dos Amigos. São 11 etapas de março a novembro.</p>
@@ -1094,7 +1094,7 @@
   makeTab('cka-historico', 'Campeonatos anteriores');
   const storyBox = makePanel('cka-sobre', 'Sobre nós');
   storyBox.innerHTML = `
-    <img class="club-logo" src="assets/cka-logo-2027.webp" width="900" height="884" alt="Logo do CKA, Clube Kart dos Amigos">
+    <img class="club-logo" src="assets/cka-logo-hd.webp" width="1000" height="649" alt="Logo do CKA, Clube Kart dos Amigos">
     <article class="club-story">
       <div class="club-copy">
         <span class="race-label">Clube Kart dos Amigos · Desde 2007</span>
