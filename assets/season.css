@@ -455,3 +455,14 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
     .intro-logo{display:none}
   }
 }
+
+/* Calendário com traçado e horários por série */
+#agenda li{align-content:start;gap:12px 14px}
+#agenda li figure{grid-column:1/-1;margin:-10px -10px 4px;height:130px;display:grid;place-items:center;border-radius:8px;background:#0c1a2b}
+#agenda li figure img{max-width:84%;max-height:104px;width:auto;height:auto}
+#agenda li .heat-time{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #8997ab55}
+#agenda .heat-time strong{font:italic 900 24px/1 Race}
+.race-next span{display:block;margin-top:6px;font:bold 15px Arial}
+#cka-admin .adm-calendar fieldset{grid-template-columns:150px 138px 138px minmax(0,1fr) 140px}
+@media(max-width:900px){#cka-admin .adm-calendar fieldset{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){#agenda li{gap:9px 8px}#agenda li .heat-time{padding-top:9px}#agenda li figure{height:110px}}
