@@ -942,7 +942,7 @@
     {code:'A',name:'Série A',description:'Pilotos experientes'},
     {code:'B',name:'Série B',description:'Pilotos com menos experiência'}
   ];
-  // Keep the division in a URL fragment until the dedicated database column is available.
+  // Older records kept the division in a URL fragment of photo_path.
   const divisionOf = pilot => pilot?.series_code || pilot?.photo_path?.match(/#cka-series=([AB])$/)?.[1] || '';
   const portraitPath = pilot => pilot?.photo_path?.replace(/#cka-series=[AB]$/,'') || '';
   const homeBox = makePanel('cka-inicio-2027', 'Temporada 2027');
@@ -959,6 +959,7 @@
     <div class="race-width">
       <div class="race-numbers">${stats.map(([icon,label],i)=>`<article><img src="assets/${icon}.webp" alt=""><b>${i===3?'2027':'—'}</b><span>${label}</span></article>`).join('')}</div>
       <a class="race-next" href="#agenda"></a>
+      <section data-season-grid hidden></section>
       <section class="series-section" id="campeonato">
         <span class="race-label">Campeonato 2027</span><h2>Classificação por série</h2>
         <div class="series-columns">${divisions.map(d=>`<section><h3>${d.name}</h3><div data-series="${d.code}">Aguardando os dados da temporada.</div></section>`).join('')}</div>
@@ -987,17 +988,25 @@
         <h3>${html(pilot.display_name)}</h3><span>${html(pilot.teamName)}</span>
         <strong>${pilot.finalPoints} <small>pts</small></strong></article>`).join('')}</div>`);
   }
-  function renderSeason(races,pilots,teams,stagePoints,standings) {
+  function renderSeason(races,pilots,teams,stagePoints,standings,grid=[]) {
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
     const rounds=season2027Dates.map((date,i)=>{
       const race=races.find(r=>r.round_number===i+1);
-      return {date,number:i+1,race,venue:race?.venue || 'Local a definir'};
+      return {date:race?.race_date||date,number:i+1,race,venue:race?.status==='cancelled' ? 'Cancelada' : race?.venue && race.venue!=='A definir' ? race.venue : 'Local a definir'};
     });
     const next=rounds.find(r=>r.date>=today && r.race?.status!=='completed' && r.race?.status!=='cancelled');
     const banner=homeBox.querySelector('.race-next');
     banner.innerHTML=next ? `<div><small>Próxima largada · ${next.number}ª etapa</small><b>${html(next.venue)}</b></div><strong>${shortDate(next.date)}</strong>` : 'Temporada 2027 · Ver calendário';
     homeBox.querySelector('#agenda ol').innerHTML=rounds.map(r=>`<li class="${r===next?'next-round':''}"><b>${r.number}ª etapa</b><time datetime="${r.date}">${shortDate(r.date)}</time><span>${html(r.venue)}${r.race?.start_time?' · '+html(r.race.start_time.slice(0,5)):''}</span></li>`).join('');
     if (!pilots) return;
+    const gridRace=races.filter(r=>r.status==='scheduled' && grid.some(g=>g.race_id===r.id)).sort((a,b)=>a.round_number-b.round_number)[0];
+    const gridSection=homeBox.querySelector('[data-season-grid]');
+    gridSection.hidden=!gridRace;
+    if (gridRace) {
+      const line=grid.filter(g=>g.race_id===gridRace.id).sort((a,b)=>a.starting_position-b.starting_position);
+      replaceHTML(gridSection,`<span class="race-label">${gridRace.round_number}ª etapa · ${shortDate(gridRace.race_date)} · ${gridRace.grid_confirmed?'Grid confirmado':'Grid previsto'}</span><h2>Grid de largada</h2>
+        <ol class="season-grid">${line.map(g=>{const pilot=pilots.find(p=>p.id===g.pilot_id);return pilot?`<li><b>${g.starting_position}</b>${avatarMarkup(pilot)}<div>${html(pilot.display_name)}<small>${divisionOf(pilot)?'Série '+divisionOf(pilot):''}</small></div></li>`:'';}).join('')}</ol>`);
+    }
     const completed=races.filter(r=>r.status==='completed' && r.results_published);
     const totals=[pilots.length,teams.length,completed.length+' / 11',2027];
     homeBox.querySelectorAll('.race-numbers b').forEach((b,i)=>b.textContent=totals[i]);
@@ -1161,10 +1170,10 @@
     try {
     const [seasonResult, raceResult, pointsResult, standingsResult, pilotsResult, teamsResult, gridResult] = await Promise.all([
       db.from('cka_seasons').select('id,season_year').in('season_year',[2026,2027]),
-      db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,is_published,results_published,notes').eq('is_published', true).order('round_number'),
+      db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,is_published,results_published,grid_confirmed,notes').eq('is_published', true).order('round_number'),
       db.from('cka_pilot_stage_points').select('*').order('round_number').order('pilot_id'),
       db.from('cka_pilot_standings').select('*').order('pilot_id'),
-      db.from('cka_pilots').select('id,season_id,pilot_number,full_name,display_name,default_team_id,photo_path,is_active').eq('is_active', true).order('pilot_number'),
+      db.from('cka_pilots').select('id,season_id,pilot_number,full_name,display_name,default_team_id,photo_path,series_code,is_active').eq('is_active', true).order('pilot_number'),
       db.from('cka_teams').select('id,season_id,name,is_active').eq('is_active', true).order('name'),
       db.from('cka_race_grid').select('race_id,pilot_id,starting_position,is_published').eq('is_published',true).order('starting_position')
     ]);
@@ -1174,7 +1183,7 @@
     if(!archiveSeasonId){publicState.error=new Error('A temporada de 2026 não está disponível.');showPublicSyncNotice('A temporada de 2026 não está disponível no Supabase.');return false;}
     const currentId = seasonResult.data.find(s=>s.season_year===2027)?.id;
     const current = result => (result.data || []).filter(item=>currentId && item.season_id===currentId);
-    renderSeason(current(raceResult),current(pilotsResult),current(teamsResult),current(pointsResult),current(standingsResult));
+    renderSeason(current(raceResult),current(pilotsResult),current(teamsResult),current(pointsResult),current(standingsResult),gridResult.data || []);
     const races = (raceResult.data || []).filter(race=>race.season_id===archiveSeasonId);
     const eligibleIds = races.filter(race => race.status === 'completed' && race.results_published).map(race => race.id);
     let results = [];
@@ -1226,13 +1235,13 @@
     }).sort((a,b)=>b.finalPoints-a.finalPoints||a.pilot_number-b.pilot_number);
     return rank;
   }
-  function driverRanking(season,races) {
+  function driverRanking(season,races,discards) {
     const raceById = new Map(races.map(r => [r.id, r]));
     return season.pilots.map(pilot => {
       const stats = season.standings.find(row => row.pilot_id === pilot.id) || {};
       const entries = season.stagePoints.filter(row => row.pilot_id === pilot.id && raceById.has(row.race_id));
       const byRound = new Map(entries.map(row => [row.round_number, row]));
-      const discardCount = Math.min(2, Math.max(0, races.length - 1));
+      const discardCount = discards ?? Math.min(2, Math.max(0, races.length - 1));
       const scoreOf = row => (Number(row.race_points)||0) - (Number(row.penalty_points)||0);
       const positionForDiscard = row => {
         const position=Number(row.finish_position);
@@ -1543,8 +1552,8 @@
         return;
       }
       const [r,p,t]=await Promise.all([
-        db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,results_published,notes').eq('season_id',state.seasonId).order('round_number'),
-        db.from('cka_pilots').select('id,season_id,pilot_number,full_name,display_name,default_team_id,photo_path,is_active').eq('season_id',state.seasonId).order('pilot_number'),
+        db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,results_published,grid_confirmed,notes').eq('season_id',state.seasonId).order('round_number'),
+        db.from('cka_pilots').select('id,season_id,pilot_number,full_name,display_name,default_team_id,photo_path,series_code,is_active').eq('season_id',state.seasonId).order('pilot_number'),
         db.from('cka_teams').select('id,season_id,name,is_active').eq('season_id',state.seasonId).order('name')
       ]);
       if(r.error||p.error||t.error)throw r.error||p.error||t.error;
@@ -1559,17 +1568,17 @@
     const {data:isAdmin,error}=await db.rpc('cka_is_admin');
     if(error||!isAdmin){adminBox.innerHTML='<div class="cka-box"><p>Esta conta não está autorizada como administradora do CKA.</p><button class="cka-action" id="cka-logout">Sair</button></div>';adminBox.querySelector('#cka-logout').onclick=()=>db.auth.signOut().then(renderAdmin);return;}
     state.admin=true;
-    try { await initAdminData(); adminView(); } catch(e){showError(adminBox,e);}
+    try { await Promise.all([initAdminData(),publicState.ready||refreshPublicData()]); adminView(); } catch(e){showError(adminBox,e);}
   }
   function loginView() {
     adminBox.innerHTML=`<div class="cka-box race-login"><h3>Acesso da organização</h3><form id="cka-login" class="cka-form">${field('E-mail','email','email',{required:true})}${field('Senha','password','password',{required:true})}<button class="cka-action primary">Entrar</button></form><p class="cka-status" role="status"></p></div>`;
     adminBox.querySelector('#cka-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)status(adminBox,error.message,true);else renderAdmin();};
   }
   function adminView() {
-    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="race">Resultados</button><button data-admin-tab="grid">Grid</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
+    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="panel">Painel</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="grid">Grid e check-in</button><button data-admin-tab="race">Resultados</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
     adminBox.querySelector('#cka-logout').onclick=()=>db.auth.signOut().then(()=>{state.admin=false;renderAdmin();});
     adminBox.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminBox.querySelectorAll('[data-admin-tab]').forEach(x=>x.classList.toggle('active',x===b));renderEditor(b.dataset.adminTab);});
-    adminBox.querySelector('[data-admin-tab="pilots"]').click();
+    adminBox.querySelector('[data-admin-tab="panel"]').click();
   }
   async function ensureAdminSeason() {
     if (state.seasonId) return state.seasonId;
@@ -1583,191 +1592,390 @@
     if (season.error) throw season.error;
     return state.seasonId = season.data.id;
   }
+  const statusLabels = {scheduled:'Programada',completed:'Realizada',cancelled:'Cancelada'};
+  const brDate = date => date.split('-').reverse().join('/');
+  const raceDate = round => state.races.find(r=>r.round_number===round)?.race_date || season2027Dates[round-1];
+  const friendlyError = error => error?.code!=='23505' ? (error?.message || String(error))
+    : /pilot_number/.test(error.message) ? 'Este número já está em uso por outro piloto de 2027.'
+    : /full_name/.test(error.message) ? 'Este piloto já está cadastrado em 2027.'
+    : /name/.test(error.message) ? 'Já existe uma equipe com este nome em 2027.' : error.message;
+  const reloadAdmin = async () => { state.initialized=false; await initAdminData(); };
+  const openAdminTab = (tab,raceId) => { state.focusRaceId=raceId||null; adminBox.querySelector(`[data-admin-tab="${tab}"]`).click(); };
+  const nextAdminRace = () => [...state.races].sort((a,b)=>a.round_number-b.round_number).find(r=>r.status==='scheduled');
+  const freeNumber = (taken,preferred) => {
+    if (preferred && !taken.has(preferred)) return preferred;
+    let number=1; while(taken.has(number)) number++; return number;
+  };
+
+  function renderAdminPanel(host) {
+    const active=state.pilots.filter(p=>p.is_active), race=nextAdminRace();
+    const noSeries=active.filter(p=>!divisionOf(p)), noTeam=active.filter(p=>!p.default_team_id);
+    const done=state.races.filter(r=>r.status==='completed').length;
+    const missing=season2027Dates.length-state.races.length;
+    const step=(ok,title,text,tab,action,raceId='')=>`<li class="${ok?'is-done':''}"><span aria-hidden="true">${ok?'✓':'•'}</span><div><strong>${title}</strong><p>${text}</p></div><button type="button" class="cka-action" data-go="${tab}" data-race="${html(raceId)}">${action}</button></li>`;
+    host.innerHTML=`<h3>Preparação da temporada</h3>
+      <div class="adm-numbers"><span><b>${active.length}</b>Pilotos</span><span><b>${state.teams.filter(t=>t.is_active).length}</b>Equipes</span><span><b>${done} / 11</b>Etapas realizadas</span></div>
+      <ol class="adm-steps">
+        ${step(active.length && !noSeries.length,'Pilotos',!active.length?'Nenhum piloto cadastrado.':noSeries.length?'Sem série: '+html(noSeries.map(p=>p.display_name).join(', ')):'Todos têm número e série.','pilots','Abrir pilotos')}
+        ${step(active.length && !noTeam.length,'Equipes',!active.length?'Cadastre os pilotos antes de montar as equipes.':noTeam.length?`${noTeam.length} piloto(s) sem equipe.`:'Todos os pilotos têm equipe.','team','Abrir equipes')}
+        ${step(!missing,'Calendário',missing?`${missing} etapa(s) sem horário. Só etapas com horário aparecem no grid e nos resultados.`:'As 11 etapas têm data e horário.','schedule','Abrir calendário')}
+      </ol>
+      <h3>${race?`Dia de corrida · ${race.round_number}ª etapa`:'Dia de corrida'}</h3>
+      ${race?`<p class="cka-muted">${brDate(race.race_date)} · ${html(race.start_time.slice(0,5))} · ${html(race.venue)}</p>
+      <ol class="adm-steps">
+        ${step(race.grid_confirmed,'Check-in e grid',race.grid_confirmed?'Todos os pilotos foram conferidos.':'Marque quem chegou e quem faltou. A largada se ajusta sozinha.','grid','Abrir grid',race.id)}
+        ${step(false,'Resultados','A lista já vem com os presentes e a camiseta marcada no check-in.','race','Lançar resultados',race.id)}
+      </ol>`:'<p class="cka-muted">Defina o horário de uma etapa no Calendário para começar.</p>'}`;
+    host.querySelectorAll('[data-go]').forEach(button=>button.onclick=()=>openAdminTab(button.dataset.go,button.dataset.race));
+  }
+
   function renderAdminCalendar(host) {
-    host.innerHTML = '<h3>Calendário de 2027</h3><p>As 11 datas já estão definidas. Salve o horário de uma etapa para habilitá-la em Resultados e Grid.</p>';
-    const stages = season2027Dates.map((date,index) => ({id:index+1,date}));
-    host.insertAdjacentHTML('beforeend',`<form class="cka-form">
-      ${field('Etapa e data','round','select',{options:options(stages,r=>r.id+'ª etapa · '+r.date.split('-').reverse().join('/'))})}
-      ${field('Horário de largada','start_time','time',{required:true})}
-      ${field('Kartódromo','venue')}${field('Localidade','location')}
-      <button class="cka-action primary">Salvar etapa</button></form>`);
-    const form = host.querySelector('form'), fields = form.elements;
-    const selected = () => state.races.find(r=>r.round_number===Number(fields.round.value));
-    fields.round.onchange = () => {
-      const race = selected();
-      fields.start_time.value = race?.start_time?.slice(0,5) || '';
-      fields.venue.value = race?.venue || '';
-      fields.location.value = race?.location || '';
+    const venues=[...new Set([...publicState.races,...state.races].map(r=>r.venue).filter(v=>v && v!=='A definir'))];
+    host.innerHTML=`<h3>Calendário de 2027</h3>
+      <p class="cka-muted">Preencha o horário para liberar a etapa no grid e nos resultados. Etapas sem horário continuam no site apenas com a data.</p>
+      <form>
+        <datalist id="adm-venues">${venues.map(v=>`<option value="${html(v)}"></option>`).join('')}</datalist>
+        <div class="adm-fill"><label>Horário padrão<input type="time" name="default_time"></label><button type="button" class="cka-action" data-fill>Preencher os vazios</button></div>
+        <div class="adm-calendar">${season2027Dates.map((date,index)=>{
+          const round=index+1, race=state.races.find(r=>r.round_number===round), value=text=>text && text!=='A definir' ? html(text) : '';
+          return `<fieldset data-round="${round}"><legend>${round}ª etapa</legend>
+            <label>Data<input type="date" name="race_date" required min="2027-01-01" max="2027-12-31" value="${race?.race_date||date}"></label>
+            <label>Horário<input type="time" name="start_time" value="${race?.start_time?.slice(0,5)||''}"></label>
+            <label>Kartódromo<input name="venue" list="adm-venues" placeholder="A definir" value="${value(race?.venue)}"></label>
+            <label>Situação${race?.status==='completed'?'<output>Realizada</output>':`<select name="status"><option value="scheduled">Programada</option><option value="cancelled" ${race?.status==='cancelled'?'selected':''}>Cancelada</option></select>`}</label>
+          </fieldset>`;}).join('')}</div>
+        <button class="cka-action primary">Salvar calendário</button>
+      </form>`;
+    const form=host.querySelector('form'), sets=[...form.querySelectorAll('fieldset')];
+    const input=(set,name)=>set.querySelector(`[name="${name}"]`);
+    host.querySelector('[data-fill]').onclick=()=>{
+      const time=form.elements.default_time.value;
+      if(!time)return status(adminBox,'Informe o horário padrão.',true);
+      sets.forEach(set=>{if(!input(set,'start_time').value)input(set,'start_time').value=time;});
+      status(adminBox,'Horários preenchidos. Confira e salve o calendário.');
     };
-    fields.round.onchange();
-    form.onsubmit = async event => {
+    form.onsubmit=async event=>{
       event.preventDefault();
-      const button = form.querySelector('button'), round = Number(fields.round.value), race = selected();
-      button.disabled = true;
-      try {
-        const seasonId = await ensureAdminSeason();
-        const changes = {start_time:fields.start_time.value,venue:fields.venue.value.trim() || 'A definir',location:fields.location.value.trim() || 'A definir'};
-        const table = db.from('cka_races');
-        const result = race ? await table.update(changes).eq('season_id',seasonId).eq('id',race.id)
-          : await table.insert({...changes,season_id:seasonId,round_number:round,race_date:season2027Dates[round-1],status:'scheduled',is_published:true,results_published:false});
-        if (result.error && result.error.code !== '23505') throw result.error;
-        state.initialized=false;
-        await initAdminData();
-        fields.round.onchange();
-        status(adminBox,result.error ? 'Outra sessão cadastrou esta etapa. Confira os dados e salve novamente.' : 'Etapa salva.');
-      } catch(error) {status(adminBox,error.message,true);}
-      finally {button.disabled=false;}
+      const button=form.querySelector('.primary'), changes=[];
+      for(const set of sets){
+        const round=Number(set.dataset.round), race=state.races.find(r=>r.round_number===round);
+        const row={race_date:input(set,'race_date').value,start_time:input(set,'start_time').value,venue:input(set,'venue').value.trim()||'A definir'};
+        if(input(set,'status'))row.status=input(set,'status').value;
+        const filled=race||row.start_time;
+        if(!filled){
+          if(row.venue!=='A definir'||row.race_date!==season2027Dates[round-1]||row.status==='cancelled')return status(adminBox,`Informe o horário da ${round}ª etapa para salvar as mudanças dela.`,true);
+          continue;
+        }
+        if(!row.start_time)return status(adminBox,`Informe o horário da ${round}ª etapa.`,true);
+        if(race && race.race_date===row.race_date && race.start_time.slice(0,5)===row.start_time && race.venue===row.venue && (!row.status||row.status===race.status))continue;
+        changes.push({round,race,row});
+      }
+      if(!changes.length)return status(adminBox,'Nenhuma mudança para salvar.');
+      button.disabled=true;
+      try{
+        const seasonId=await ensureAdminSeason();
+        for(const {round,race,row} of changes){
+          const table=db.from('cka_races');
+          const {error}=race ? await table.update(row).eq('id',race.id).eq('season_id',seasonId)
+            : await table.insert({...row,location:'Distrito Federal',season_id:seasonId,round_number:round,is_published:true,results_published:false});
+          if(error)throw new Error(`${round}ª etapa: ${error.message}`);
+        }
+        await reloadAdmin();
+        const moved=season2027Dates.some((date,index)=>raceDate(index+1)!==date);
+        if(host.contains(form))renderAdminCalendar(host);
+        status(adminBox,`${changes.length} etapa(s) salva(s).${moved?' O arquivo de agenda do celular ainda traz as datas originais e precisa ser atualizado.':''}`);
+        void refreshPublicData();
+      }catch(error){await reloadAdmin().catch(()=>{});status(adminBox,friendlyError(error),true);}
+      finally{button.disabled=false;}
     };
   }
-  function renderSeasonRoster(host, mode, selectedId = '') {
-    const teams = state.teams;
-    const pilots = state.pilots;
-    const isTeam = mode === 'team';
-    const title = isTeam ? 'Equipes' : 'Pilotos';
-    const members = isTeam ? teams : pilots;
-    const selected = members.find(item => item.id === selectedId);
-    host.innerHTML = isTeam ? '<h3>Equipes de 2027</h3><p>Cadastre a equipe e selecione seu nome na ficha de cada piloto.</p>'
-      : '<h3>Pilotos de 2027</h3><p>Para cadastrar um piloto inscrito no Forms, informe o número, o nome completo e o nome que aparecerá no site. A equipe e a foto são opcionais.</p>';
-    const teamOptions = '<option value="">Sem equipe</option>' + options(
-      teams.filter(team => team.is_active || team.id === selected?.default_team_id), team => team.name);
-    host.insertAdjacentHTML('beforeend', `<form class="cka-form">
-      ${field('Cadastro','existing_id','select',{options:(isTeam ? '<option value="">Nova equipe</option>' : '<option value="">Novo piloto</option>')+options(members,item=>item.display_name || item.name)})}
-      ${isTeam ? field('Nome da equipe','name','text',{required:true}) : [
-        field('Número do piloto','pilot_number','number',{required:true,min:'1'}),
-        field('Nome completo','full_name','text',{required:true}),
-        field('Como aparece no site','display_name','text',{required:true}),
-        field('Série','series_code','select',{required:true,options:'<option value="">Selecione a série</option>'+options(divisions,d=>d.name+' · '+d.description,'code')}),
-        field('Equipe','default_team_id','select',{options:teamOptions}),
-        field('Foto (JPG, PNG ou WebP)','photo_file','file',{accept:'image/jpeg,image/png,image/webp'})
-      ].join('')}
-      <label><input name="is_active" type="checkbox"> Cadastro ativo</label>
-      <button class="cka-action primary" type="submit">${selected ? 'Salvar alterações' : (isTeam ? 'Cadastrar equipe' : 'Cadastrar piloto')}</button>
-    </form>
-    <h4>${title} · 2027</h4>
-    ${members.length ? `<ul>${members.map(item => {
-      const label = isTeam ? item.name : item.display_name;
-      const association = isTeam
-        ? pilots.filter(pilot=>pilot.default_team_id===item.id).map(pilot=>pilot.display_name).join(', ') || 'Sem pilotos'
-        : teams.find(team=>team.id===item.default_team_id)?.name || 'Sem equipe';
-      return `<li><button class="cka-action" type="button" data-edit-id="${html(item.id)}">${html(label)}</button>
-        ${isTeam ? "" : (divisionOf(item) ? "Série "+divisionOf(item) : "Série a definir")+" · "}${html(association)}${item.is_active ? '' : ' · Inativo'}</li>`;
-    }).join('')}</ul>` : '<p>Nenhum cadastro nesta temporada.</p>'}`);
-    const form = host.querySelector('form');
-    form.elements.existing_id.value = selected?.id || '';
-    form.elements.existing_id.onchange = () => renderSeasonRoster(host,mode,form.elements.existing_id.value);
-    host.querySelectorAll('[data-edit-id]').forEach(button => {
-      button.onclick = () => {
-        renderSeasonRoster(host,mode,button.dataset.editId);
-        host.querySelector('form').scrollIntoView({block:'start'});
+
+  function renderPilots(host, selectedId='') {
+    const pilots=[...state.pilots].sort((a,b)=>a.pilot_number-b.pilot_number), selected=pilots.find(p=>p.id===selectedId);
+    const taken=new Set(pilots.filter(p=>p!==selected).map(p=>p.pilot_number));
+    const registered=new Set(pilots.map(p=>p.full_name.toLowerCase()));
+    const returning=publicState.pilots.filter(p=>!registered.has(p.full_name.toLowerCase())).sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));
+    const seriesOptions=value=>`<option value="">Selecione</option>${divisions.map(d=>`<option value="${d.code}" ${value===d.code?'selected':''}>${d.name}</option>`).join('')}`;
+    const teamOptions='<option value="">Sem equipe</option>'+options(state.teams.filter(t=>t.is_active||t.id===selected?.default_team_id),t=>t.name);
+    host.innerHTML=`<h3>${selected?'Editar '+html(selected.display_name):'Novo piloto'}</h3>
+      <form class="cka-form" data-pilot-form>
+        ${field('Número','pilot_number','number',{required:true,min:'1'})}
+        ${field('Nome completo','full_name','text',{required:true})}
+        ${field('Como aparece no site','display_name','text',{required:true})}
+        <label>Série<select name="series_code" required>${seriesOptions(divisionOf(selected))}</select></label>
+        ${field('Equipe (opcional)','default_team_id','select',{options:teamOptions})}
+        ${field('Foto (opcional: JPG, PNG ou WebP)','photo_file','file',{accept:'image/jpeg,image/png,image/webp'})}
+        <label><input name="is_active" type="checkbox"> Participa da temporada</label>
+        <div class="adm-buttons"><button class="cka-action primary" type="submit">${selected?'Salvar alterações':'Cadastrar piloto'}</button>${selected?'<button class="cka-action" type="button" data-cancel>Cancelar</button>':''}</div>
+      </form>
+      ${returning.length?`<details class="adm-import"><summary>Trazer pilotos de 2026 (${returning.length})</summary>
+        <p class="cka-muted">Marque quem vai correr em 2027, confira o número e escolha a série. A foto vem junto. Os dados de 2026 não mudam.</p>
+        <form data-import>${returning.map(p=>`<div class="adm-person" data-source="${html(p.id)}"><label class="adm-pick"><input type="checkbox" name="pick">${avatarMarkup(p)}<strong>${html(p.display_name)}</strong></label><label>Número<input type="number" min="1" name="number"></label><label>Série<select name="series">${seriesOptions('')}</select></label></div>`).join('')}
+        <button class="cka-action primary">Cadastrar selecionados</button></form></details>`:''}
+      <h3>Pilotos de 2027 (${pilots.length})</h3>
+      ${pilots.length?`<div class="adm-list">${pilots.map(p=>`<div class="adm-person ${p.is_active?'':'is-off'}"><b>${p.pilot_number}</b>${avatarMarkup(p)}<div><strong>${html(p.display_name)}</strong><small>${divisionOf(p)?'Série '+divisionOf(p):'Série a definir'} · ${html(state.teams.find(t=>t.id===p.default_team_id)?.name||'Sem equipe')}${p.is_active?'':' · Fora da temporada'}</small></div><button type="button" class="cka-action" data-edit="${html(p.id)}" aria-label="Editar ${html(p.display_name)}">Editar</button></div>`).join('')}</div>`:'<p class="cka-muted">Nenhum piloto cadastrado.</p>'}`;
+    const form=host.querySelector('[data-pilot-form]');
+    form.elements.pilot_number.value=selected?.pilot_number ?? freeNumber(taken);
+    form.elements.full_name.value=selected?.full_name||'';
+    form.elements.display_name.value=selected?.display_name||'';
+    form.elements.default_team_id.value=selected?.default_team_id||'';
+    form.elements.is_active.checked=selected?.is_active ?? true;
+    host.querySelector('[data-cancel]')?.addEventListener('click',()=>renderPilots(host));
+    host.querySelectorAll('[data-edit]').forEach(button=>button.onclick=()=>{renderPilots(host,button.dataset.edit);host.scrollIntoView({block:'start'});});
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const data=new FormData(form), submit=form.querySelector('[type=submit]'), photo=data.get('photo_file');
+      const row={pilot_number:Number(data.get('pilot_number')),full_name:String(data.get('full_name')).trim(),display_name:String(data.get('display_name')).trim(),series_code:data.get('series_code'),default_team_id:data.get('default_team_id')||null,is_active:data.has('is_active')};
+      if(!row.full_name||!row.display_name)return status(adminBox,'Preencha os nomes do piloto.',true);
+      const owner=pilots.find(p=>p!==selected&&p.pilot_number===row.pilot_number);
+      if(owner)return status(adminBox,`O número ${row.pilot_number} já é de ${owner.display_name}. O próximo livre é ${freeNumber(taken)}.`,true);
+      if(photo?.size&&!['image/jpeg','image/png','image/webp'].includes(photo.type))return status(adminBox,'Selecione uma foto JPG, PNG ou WebP.',true);
+      submit.disabled=true;
+      let uploaded='';
+      try{
+        row.season_id=await ensureAdminSeason();
+        if(photo?.size){
+          const path=`2027/pilots/${crypto.randomUUID()}-${photo.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-')}`;
+          const {error}=await db.storage.from('cka-media').upload(path,photo,{upsert:false});
+          if(error)throw error;
+          uploaded=path;
+        }
+        row.photo_path=uploaded||portraitPath(selected)||null;
+        const table=db.from('cka_pilots');
+        const {error}=selected?await table.update(row).eq('id',selected.id).eq('season_id',row.season_id):await table.insert(row);
+        if(error)throw error;
+        uploaded='';
+        await reloadAdmin();
+        if(host.contains(form))renderPilots(host);
+        status(adminBox,`${row.display_name} salvo com o número ${row.pilot_number}.`);
+        void refreshPublicData();
+      }catch(error){
+        if(uploaded)await db.storage.from('cka-media').remove([uploaded]);
+        status(adminBox,friendlyError(error),true);
+      }finally{submit.disabled=false;}
+    };
+    const importForm=host.querySelector('[data-import]');
+    if(!importForm)return;
+    const people=[...importForm.querySelectorAll('[data-source]')], reserved=new Set(pilots.map(p=>p.pilot_number));
+    for(const item of people){
+      const number=freeNumber(reserved,returning.find(p=>p.id===item.dataset.source).pilot_number);
+      reserved.add(number);item.querySelector('[name=number]').value=number;
+    }
+    importForm.onsubmit=async event=>{
+      event.preventDefault();
+      const rows=[], numbers=new Map(pilots.map(p=>[p.pilot_number,p.display_name]));
+      for(const item of people.filter(el=>el.querySelector('[name=pick]').checked)){
+        const source=returning.find(p=>p.id===item.dataset.source), number=Number(item.querySelector('[name=number]').value), series=item.querySelector('[name=series]').value;
+        if(!series)return status(adminBox,`Escolha a série de ${source.display_name}.`,true);
+        if(!Number.isInteger(number)||number<1)return status(adminBox,`Informe o número de ${source.display_name}.`,true);
+        if(numbers.has(number))return status(adminBox,`O número ${number} está repetido: ${numbers.get(number)} e ${source.display_name}.`,true);
+        numbers.set(number,source.display_name);
+        rows.push({pilot_number:number,full_name:source.full_name,display_name:source.display_name,photo_path:portraitPath(source)||null,series_code:series,default_team_id:null,is_active:true});
+      }
+      if(!rows.length)return status(adminBox,'Marque ao menos um piloto.',true);
+      const button=importForm.querySelector('.primary');button.disabled=true;
+      try{
+        const seasonId=await ensureAdminSeason();
+        const {error}=await db.from('cka_pilots').insert(rows.map(row=>({...row,season_id:seasonId})));
+        if(error)throw error;
+        await reloadAdmin();
+        if(host.contains(importForm))renderPilots(host);
+        status(adminBox,`${rows.length} piloto(s) cadastrado(s) em 2027.`);
+        void refreshPublicData();
+      }catch(error){status(adminBox,friendlyError(error),true);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  function renderTeams(host, selectedId='') {
+    const teams=state.teams, selected=teams.find(t=>t.id===selectedId), pilots=state.pilots.filter(p=>p.is_active).sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));
+    host.innerHTML=`<h3>${selected?'Editar '+html(selected.name):'Nova equipe'}</h3>
+      <form class="cka-form" data-team-form>${field('Nome da equipe','name','text',{required:true})}<label><input name="is_active" type="checkbox"> Participa da temporada</label>
+      <div class="adm-buttons"><button class="cka-action primary">${selected?'Salvar equipe':'Cadastrar equipe'}</button>${selected?'<button type="button" class="cka-action" data-cancel>Cancelar</button>':''}</div></form>
+      <h3>Equipes de 2027 (${teams.length})</h3>
+      ${teams.length?`<div class="adm-teams">${teams.map(team=>{const members=pilots.filter(p=>p.default_team_id===team.id);return `<article class="${team.is_active?'':'is-off'}"><div><strong>${html(team.name)}</strong><small>${members.length} piloto(s)${team.is_active?'':' · Fora da temporada'}</small></div><p>${html(members.map(p=>p.display_name).join(', ')||'Sem pilotos')}</p>${members.length<2?'<small>Com menos de dois pilotos, a equipe pontua com um só por etapa.</small>':''}<button type="button" class="cka-action" data-edit="${html(team.id)}" aria-label="Editar ${html(team.name)}">Editar</button></article>`;}).join('')}</div>`:'<p class="cka-muted">Nenhuma equipe cadastrada.</p>'}
+      ${teams.length&&pilots.length?`<h3>Distribuir pilotos</h3><p class="cka-muted">A mudança é salva na hora. Resultados já lançados mantêm a equipe daquela etapa.</p><div class="adm-list">${pilots.map(p=>`<div class="adm-person">${avatarMarkup(p)}<div><strong>${html(p.display_name)}</strong><small>${divisionOf(p)?'Série '+divisionOf(p):'Série a definir'}</small></div><label><span class="adm-hidden">Equipe de ${html(p.display_name)}</span><select data-assign="${html(p.id)}"><option value="">Sem equipe</option>${options(teams.filter(t=>t.is_active||t.id===p.default_team_id),t=>t.name)}</select></label></div>`).join('')}</div>`:''}`;
+    const form=host.querySelector('[data-team-form]');
+    form.elements.name.value=selected?.name||'';form.elements.is_active.checked=selected?.is_active ?? true;
+    host.querySelector('[data-cancel]')?.addEventListener('click',()=>renderTeams(host));
+    host.querySelectorAll('[data-edit]').forEach(button=>button.onclick=()=>{renderTeams(host,button.dataset.edit);host.scrollIntoView({block:'start'});});
+    host.querySelectorAll('[data-assign]').forEach(select=>{
+      const pilot=state.pilots.find(p=>p.id===select.dataset.assign);
+      select.value=pilot.default_team_id||'';
+      select.onchange=async()=>{
+        select.disabled=true;
+        const {error}=await db.from('cka_pilots').update({default_team_id:select.value||null}).eq('id',pilot.id);
+        select.disabled=false;
+        if(error){select.value=pilot.default_team_id||'';return status(adminBox,friendlyError(error),true);}
+        pilot.default_team_id=select.value||null;
+        if(host.contains(select)){const y=window.scrollY;renderTeams(host,selectedId);window.scrollTo(0,y);host.querySelector(`[data-assign="${CSS.escape(pilot.id)}"]`)?.focus({preventScroll:true});}
+        status(adminBox,`${pilot.display_name}: ${teams.find(t=>t.id===pilot.default_team_id)?.name||'sem equipe'}.`);
+        void refreshPublicData();
       };
     });
-    form.elements.is_active.checked = selected?.is_active ?? true;
-    for (const name of isTeam ? ['name'] : ['pilot_number','full_name','display_name','default_team_id']) {
-      form.elements[name].value = selected?.[name] ?? '';
-    }
-    if (!isTeam) form.elements.series_code.value = divisionOf(selected);
-    if (!isTeam && portraitPath(selected) && portraitPath(selected)!=='assets/cka-mark.png') {
-      form.elements.photo_file.closest('label').insertAdjacentHTML('beforebegin',
-        `<div>${avatarMarkup(selected)}<span>Foto atual</span></div>`);
-    }
-    form.onsubmit = async event => {
+    form.onsubmit=async event=>{
       event.preventDefault();
-      const submit = form.querySelector('[type="submit"]');
-      if (submit.disabled) return;
-      const data = new FormData(form);
-      const row = {is_active:data.has('is_active')};
-      if (isTeam) row.name = String(data.get('name')).trim();
-      else Object.assign(row, {
-        pilot_number:Number(data.get('pilot_number')),
-        full_name:String(data.get('full_name')).trim(),
-        display_name:String(data.get('display_name')).trim(),
-        default_team_id:data.get('default_team_id') || null
-      });
-      if (isTeam ? !row.name : !row.full_name || !row.display_name) {
-        return status(adminBox,'Preencha os nomes do cadastro.',true);
-      }
-      submit.disabled = true;
-      let photoPath;
-      try {
-        row.season_id = await ensureAdminSeason();
-        const photo = data.get('photo_file');
-        if (photo?.size) {
-          if (!['image/jpeg','image/png','image/webp'].includes(photo.type)) {
-            return status(adminBox,'Selecione uma foto JPG, PNG ou WebP.',true);
+      const row={name:form.elements.name.value.trim(),is_active:form.elements.is_active.checked}, button=form.querySelector('.primary');
+      if(!row.name)return status(adminBox,'Informe o nome da equipe.',true);
+      button.disabled=true;
+      try{
+        row.season_id=await ensureAdminSeason();
+        const table=db.from('cka_teams');
+        const {error}=selected?await table.update(row).eq('id',selected.id).eq('season_id',row.season_id):await table.insert(row);
+        if(error)throw error;
+        await reloadAdmin();
+        if(host.contains(form))renderTeams(host);
+        status(adminBox,`Equipe ${row.name} salva.`);
+        void refreshPublicData();
+      }catch(error){status(adminBox,friendlyError(error),true);}
+      finally{button.disabled=false;}
+    };
+  }
+
+  let checkinDirty=false;
+  window.addEventListener('beforeunload',event=>{if(checkinDirty)event.preventDefault();});
+  async function renderCheckin(host, raceId='') {
+    const races=state.races.filter(r=>r.status!=='cancelled').sort((a,b)=>a.round_number-b.round_number);
+    const race=races.find(r=>r.id===raceId)||nextAdminRace()||races.at(-1);
+    if(!race){host.innerHTML='<h3>Grid e check-in</h3><p class="cka-muted">Salve o horário de uma etapa no Calendário para liberar o grid.</p>';return;}
+    const token=host.dataset.load=crypto.randomUUID();
+    host.innerHTML='<p class="cka-muted">Montando o grid…</p>';
+    const season=race.season_id;
+    const loaded=await Promise.all([
+      db.from('cka_grid_presenca').select('race_id,pilot_id,planned_position,attendance,cka_shirt').eq('season_id',season).order('planned_position'),
+      db.from('cka_pilot_stage_points').select('*').eq('season_id',season).order('round_number'),
+      db.from('cka_pilot_standings').select('*').eq('season_id',season),
+      db.from('cka_race_results').select('race_id,pilot_id,status').eq('season_id',season),
+      db.from('cka_race_grid').select('pilot_id,starting_position,is_published').eq('race_id',race.id).order('starting_position')
+    ]);
+    if(host.dataset.load!==token||!host.isConnected)return;
+    const failed=loaded.find(result=>result.error);
+    if(failed){host.innerHTML='<button type="button" class="cka-action">Tentar de novo</button>';host.querySelector('button').onclick=()=>renderCheckin(host,race.id);return status(adminBox,`Não foi possível carregar o grid: ${failed.error.message}`,true);}
+    const [presence,stagePoints,standings,results,savedGrid]=loaded.map(result=>result.data||[]);
+    const pilots=state.pilots.filter(p=>p.is_active).sort((a,b)=>a.pilot_number-b.pilot_number), pilotById=new Map(pilots.map(p=>[p.id,p]));
+    if(!pilots.length){host.innerHTML='<h3>Grid e check-in</h3><p class="cka-muted">Cadastre os pilotos para montar o grid.</p>';return;}
+    const earlier=races.filter(r=>r.round_number<race.round_number), held=earlier.filter(r=>r.status==='completed'&&r.results_published), waiting=earlier.filter(r=>!held.includes(r));
+    const withDiscards=race.round_number>=CKAGrid.DISCARDS_FROM_ROUND;
+    const ranking=driverRanking({pilots,teams:state.teams,stagePoints,standings},held,withDiscards?undefined:0).map(p=>p.id);
+    const attended=(pilotId,round)=>{
+      const id=held.find(r=>r.round_number===round).id, result=results.find(r=>r.race_id===id&&r.pilot_id===pilotId);
+      return result ? result.status!=='absent' : presence.some(r=>r.race_id===id&&r.pilot_id===pilotId&&r.attendance==='present');
+    };
+    const auto=CKAGrid.order({pilotIds:pilots.map(p=>p.id),ranking,rounds:held.map(r=>r.round_number),attended});
+    const reasonOf=new Map(auto.map(item=>[item.id,item.reason==='qualifying'?'Definir pela tomada de tempo':item.reason==='inverted'?`${item.place}º no campeonato`:item.reason==='missed'?`Faltou à ${item.previous}ª etapa · fim do grid`:'Ainda não correu · fim do grid']));
+    const saved=presence.filter(r=>r.race_id===race.id&&pilotById.has(r.pilot_id)), savedIds=new Set(saved.map(r=>r.pilot_id));
+    let rows=[...saved.map(r=>({id:r.pilot_id,attendance:r.attendance,shirt:r.cka_shirt})),...auto.filter(a=>!savedIds.has(a.id)).map(a=>({id:a.id,attendance:'pending',shirt:false}))];
+    let published=savedGrid.some(r=>r.is_published);
+    host.innerHTML=`<h3>Grid e check-in</h3>
+      <div class="cka-result-toolbar"><label>Etapa<select data-race>${races.map(r=>`<option value="${html(r.id)}" ${r===race?'selected':''}>${r.round_number}ª etapa · ${brDate(r.race_date)} · ${statusLabels[r.status]}</option>`).join('')}</select></label></div>
+      <p class="cka-muted">${held.length?`Classificação invertida: o líder larga em último. Quem faltou à ${held.at(-1).round_number}ª etapa vai para o fim. ${withDiscards?'Os descartes já contam.':'Os descartes só contam para o grid a partir da 6ª etapa.'}`:'Na primeira etapa, a ordem vem da tomada de tempo. Digite a posição de cada piloto.'}</p>
+      ${waiting.length?`<p class="adm-alert">A ${waiting.map(r=>r.round_number+'ª').join(', ')} etapa ainda não tem resultado publicado. O grid muda depois que você publicar.</p>`:''}
+      ${race.status==='completed'?'<p class="adm-alert">Esta etapa já foi realizada. Mudanças aqui não alteram a pontuação.</p>':''}
+      <div class="adm-count" data-count></div>
+      <div data-order-note></div>
+      <ol class="adm-grid" data-rows></ol>
+      <div class="adm-gridbar"><label><input type="checkbox" data-publish> Mostrar no site</label><button type="button" class="cka-action" data-copy>Copiar grid</button><span data-save role="status"></span></div>`;
+    const list=host.querySelector('[data-rows]'), note=host.querySelector('[data-save]'), publish=host.querySelector('[data-publish]');
+    publish.checked=published;
+    const running=()=>rows.filter(r=>r.attendance!=='absent');
+    const draw=()=>{
+      const line=running(), total=value=>rows.filter(r=>r.attendance===value).length;
+      host.querySelector('[data-count]').innerHTML=`<span><b>${total('present')}</b>Presentes</span><span><b>${total('pending')}</b>A confirmar</span><span><b>${total('absent')}</b>Faltas</span>`;
+      const changed=held.length&&rows.some((row,index)=>row.id!==auto[index]?.id);
+      host.querySelector('[data-order-note]').innerHTML=changed?'<p class="adm-alert">A ordem está diferente da regra automática. <button type="button" class="cka-action" data-auto>Refazer ordem automática</button></p>':'';
+      list.innerHTML=rows.map(row=>{
+        const pilot=pilotById.get(row.id), position=line.indexOf(row)+1, name=html(pilot.display_name);
+        return `<li data-id="${html(row.id)}" class="is-${row.attendance}">
+          ${position?`<input class="adm-pos" type="number" inputmode="numeric" min="1" max="${line.length}" value="${position}" data-pos aria-label="Posição de largada de ${name}">`:'<span class="adm-pos">—</span>'}
+          ${avatarMarkup(pilot)}
+          <div class="adm-who"><strong>${name}</strong><small>#${pilot.pilot_number}${divisionOf(pilot)?' · Série '+divisionOf(pilot):''} · ${html(reasonOf.get(row.id))}</small></div>
+          <div class="adm-move"><button type="button" data-move="-1" aria-label="Subir ${name}" ${position>1?'':'disabled'}>▲</button><button type="button" data-move="1" aria-label="Descer ${name}" ${position&&position<line.length?'':'disabled'}>▼</button></div>
+          <div class="adm-call"><button type="button" data-set="present" aria-pressed="${row.attendance==='present'}" aria-label="${name} está presente">Presente</button><button type="button" data-set="absent" aria-pressed="${row.attendance==='absent'}" aria-label="${name} faltou">Faltou</button><label><input type="checkbox" data-shirt ${row.shirt?'checked':''} ${row.attendance==='present'?'':'disabled'} aria-label="${name} está com a camiseta do CKA">Camiseta</label></div></li>`;
+      }).join('');
+    };
+    let timer=0, saving=null, dirty=false;
+    const flush=()=>{
+      window.clearTimeout(timer);
+      if(!dirty&&!saving)return Promise.resolve(true);
+      return saving ||= (async()=>{
+        try{
+          while(dirty){
+            dirty=false;note.textContent='Salvando…';
+            const entries=rows.map((row,index)=>({pilot_id:row.id,planned_position:index+1,attendance:row.attendance,cka_shirt:row.shirt}));
+            let error;
+            try{({error}=await db.rpc('cka_salvar_checkin',{p_race_id:race.id,p_entries:entries,p_publish:published}));}catch(caught){error=caught;}
+            if(error){
+              dirty=true;
+              note.innerHTML='Não salvo. <button type="button" class="cka-action">Tentar de novo</button>';
+              note.querySelector('button').onclick=()=>void flush();
+              status(adminBox,`O check-in não foi salvo: ${error.message}`,true);
+              return false;
+            }
           }
-          const filename = photo.name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-');
-          photoPath = `2027/pilots/${crypto.randomUUID()}-${filename}`;
-          const {error} = await db.storage.from('cka-media').upload(photoPath,photo,{upsert:false});
-          if (error) return status(adminBox,error.message,true);
-          row.photo_path = photoPath;
-        }
-        if (!isTeam) {
-          const series = data.get('series_code');
-          if (!divisions.some(d=>d.code===series)) return status(adminBox,'Selecione a série.',true);
-          const path = photoPath || portraitPath(selected) || 'assets/cka-mark.png';
-          row.photo_path = path+'#cka-series='+series;
-        }
-        const table = db.from(isTeam ? 'cka_teams' : 'cka_pilots');
-        const result = await (selected ? table.update(row).eq('id',selected.id).eq('season_id',row.season_id)
-          : table.insert(row)).select('id').single();
-        if (result.error) {
-          if (photoPath) await db.storage.from('cka-media').remove([photoPath]);
-          return status(adminBox,result.error.message,true);
-        }
-        state.initialized = false;
-        await initAdminData();
-        if (host.contains(form)) {
-          renderSeasonRoster(host,mode,result.data.id);
-          status(adminBox,'Cadastro salvo.');
-        }
-      } catch (error) {
-        status(adminBox,error.message,true);
-      } finally {
-        submit.disabled = false;
+          checkinDirty=false;
+          race.grid_confirmed=rows.every(row=>row.attendance!=='pending');
+          note.textContent=published?'Salvo e visível no site.':'Salvo. Ainda não aparece no site.';
+          status(adminBox,'');
+          void refreshPublicData();
+          return true;
+        }finally{saving=null;}
+      })();
+    };
+    const changed=()=>{dirty=checkinDirty=true;draw();note.textContent='Salvando…';window.clearTimeout(timer);timer=window.setTimeout(()=>void flush(),600);};
+    const moveTo=(row,position)=>{
+      const others=running().filter(item=>item!==row), target=others[position-1], last=others.at(-1);
+      rows=rows.filter(item=>item!==row);
+      rows.splice(target?rows.indexOf(target):last?rows.indexOf(last)+1:0,0,row);
+      changed();
+    };
+    list.onclick=event=>{
+      const button=event.target.closest('button'), item=event.target.closest('li');if(!button||!item)return;
+      const row=rows.find(r=>r.id===item.dataset.id), selector=button.dataset.set?`[data-set="${button.dataset.set}"]`:`[data-move="${button.dataset.move}"]`;
+      if(button.dataset.set){row.attendance=row.attendance===button.dataset.set?'pending':button.dataset.set;if(row.attendance!=='present')row.shirt=false;changed();}
+      else moveTo(row,running().indexOf(row)+1+Number(button.dataset.move));
+      list.querySelector(`li[data-id="${CSS.escape(row.id)}"] ${selector}`)?.focus({preventScroll:true});
+    };
+    list.onchange=event=>{
+      const item=event.target.closest('li'), row=rows.find(r=>r.id===item?.dataset.id);if(!row)return;
+      if(event.target.matches('[data-shirt]')){row.shirt=event.target.checked;changed();}
+      if(event.target.matches('[data-pos]')){
+        const position=Number(event.target.value);
+        if(Number.isInteger(position)&&position>=1)moveTo(row,Math.min(position,running().length));else draw();
       }
     };
+    host.querySelector('[data-order-note]').onclick=event=>{
+      if(!event.target.closest('[data-auto]'))return;
+      rows=auto.map(item=>rows.find(r=>r.id===item.id));changed();
+    };
+    publish.onchange=()=>{published=publish.checked;changed();};
+    host.querySelector('[data-race]').onchange=async event=>{
+      const next=event.target.value;
+      if((dirty||saving)&&await flush()===false){event.target.value=race.id;return;}
+      void renderCheckin(host,next);
+    };
+    host.querySelector('[data-copy]').onclick=async()=>{
+      const text=`GRID · ${race.round_number}ª etapa CKA · ${brDate(race.race_date)}\n`+running().map((row,index)=>`${index+1}º ${pilotById.get(row.id).display_name}`).join('\n');
+      try{await navigator.clipboard.writeText(text);status(adminBox,'Grid copiado. Cole no WhatsApp.');}catch{status(adminBox,'O navegador não permitiu copiar o grid.',true);}
+    };
+    draw();
   }
   function renderEditor(which) {
     const host=adminBox.querySelector('#cka-editor'); if(!host)return;
-    if (which==='team' || which==='pilots') return renderSeasonRoster(host,which);
+    host.dataset.load='';const focusRaceId=state.focusRaceId;state.focusRaceId=null;
+    status(adminBox,'');
+    if (which==='panel') return renderAdminPanel(host);
+    if (which==='pilots') return renderPilots(host);
+    if (which==='team') return renderTeams(host);
+    if (which==='grid') return void renderCheckin(host,focusRaceId);
     if (which==='schedule') return renderAdminCalendar(host);
     const raceOpts = season2027Dates.map((date,index)=>{
       const race=state.races.find(r=>r.round_number===index+1);
-      return `<option ${race ? 'value="'+html(race.id)+'"' : 'value="" disabled'}>${index+1}ª etapa · ${date.split('-').reverse().join('/')}${race ? '' : ' · definir horário no Calendário'}</option>`;
+      return `<option ${race ? 'value="'+html(race.id)+'"' : 'value="" disabled'}>${index+1}ª etapa · ${brDate(raceDate(index+1))}${race ? '' : ' · definir horário no Calendário'}</option>`;
     }).join('');
     const pilotOpts=options(state.pilots.filter(p=>p.is_active),p=>`${divisionOf(p) || "—"} · ${p.pilot_number} · ${p.display_name}`);
-    if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta automaticamente 3 pontos. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertência (−3)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="9">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
-    if(which==='grid'){
-      host.innerHTML=`<h3>Formação manual do grid</h3><p class="cka-muted">Informe a posição de largada de cada piloto. A publicação do grid não altera a pontuação; após a corrida, a diferença entre largada e chegada aparece no resultado oficial.</p><form id="cka-grid-form"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label></div><div class="cka-result-scroll"><table class="cka-grid-edit-table"><thead><tr><th>Posição</th><th>Piloto</th></tr></thead><tbody data-grid-rows><tr><td colspan="2" class="cka-result-empty">Selecione uma etapa.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input type="checkbox" name="publish_grid"> Exibir publicamente no site</label><button class="cka-action primary" type="submit">Salvar formação do grid</button></div></form>`;
-      const form=host.querySelector('form'),gridRows=host.querySelector('[data-grid-rows]'),raceSelect=form.elements.race_id;
-      const drawGrid=async()=>{
-        if(!raceSelect.value){gridRows.innerHTML='<tr><td colspan="2" class="cka-result-empty">Selecione uma etapa.</td></tr>';return;}
-        const raceId=raceSelect.value,existing=await db.from('cka_race_grid').select('pilot_id,starting_position,is_published').eq('race_id',raceId);
-        if(existing.error){gridRows.innerHTML='';status(adminBox,`Não foi possível carregar o grid: ${existing.error.message}. Aplique primeiro a nova migration do site.`,true);return;}
-        if(raceSelect.value!==raceId)return;
-        const saved=new Map((existing.data||[]).map(row=>[row.pilot_id,row]));
-        let rows=state.pilots.filter(pilot=>pilot.is_active).map(pilot=>({pilot,position:saved.get(pilot.id)?.starting_position}));
-        rows.sort((a,b)=>(Number(a.position)||999)-(Number(b.position)||999)||a.pilot.pilot_number-b.pilot.pilot_number);
-        gridRows.innerHTML=rows.length ? rows.map(({pilot,position})=>`<tr data-grid-pilot="${html(pilot.id)}"><th scope="row">${html(pilot.display_name)}</th><td><input type="number" name="starting_position" min="1" max="99" value="${position??''}" aria-label="Posição de largada de ${html(pilot.display_name)}"></td></tr>`).join('') : '<tr><td colspan="2">Cadastre um piloto em Admin → Pilotos.</td></tr>';
-        form.elements.publish_grid.checked=(existing.data||[]).some(row=>row.is_published);
-      };
-      raceSelect.onchange=drawGrid;void drawGrid();
-      form.onsubmit=async event=>{
-        event.preventDefault();const race=state.races.find(item=>item.id===raceSelect.value);if(!race)return status(adminBox,'Selecione uma etapa.',true);
-        const entries=[...gridRows.querySelectorAll('tr[data-grid-pilot]')].map(row=>({pilot_id:row.dataset.gridPilot,starting_position:Number(row.querySelector('[name="starting_position"]').value)})).filter(row=>Number.isInteger(row.starting_position)&&row.starting_position>0);
-        if(!entries.length)return status(adminBox,'Informe ao menos uma posição de largada.',true);
-        if(entries.length!==gridRows.querySelectorAll('tr[data-grid-pilot]').length)return status(adminBox,'Preencha a posição de todos os pilotos listados antes de salvar o grid.',true);
-        const positions=new Set();for(const row of entries){if(positions.has(row.starting_position))return status(adminBox,`A posição ${row.starting_position}º está repetida. Cada posição precisa ser única.`,true);positions.add(row.starting_position);}
-        const published=form.elements.publish_grid.checked, payload=entries.map(row=>({season_id:race.season_id,race_id:race.id,pilot_id:row.pilot_id,starting_position:row.starting_position,is_published:published}));
-        const {error:upsertError}=await db.from('cka_race_grid').upsert(payload,{onConflict:'race_id,pilot_id'});if(upsertError)return status(adminBox,`Não foi possível salvar o grid: ${upsertError.message}`,true);
-        const submittedIds=entries.map(row=>row.pilot_id),previous=await db.from('cka_race_grid').select('pilot_id').eq('race_id',race.id);
-        if(previous.error)return status(adminBox,`O grid foi salvo, mas não consegui conferir as linhas antigas: ${previous.error.message}`,true);
-        const removed=(previous.data||[]).map(row=>row.pilot_id).filter(id=>!submittedIds.includes(id));
-        if(removed.length){const {error}=await db.from('cka_race_grid').delete().eq('race_id',race.id).in('pilot_id',removed);if(error)return status(adminBox,`O grid foi salvo, mas não consegui remover pilotos retirados: ${error.message}`,true);}
-        const synced=await refreshPublicData();status(adminBox,synced?`Grid da etapa ${race.round_number} salvo${published?' e publicado':''}.`:'Grid salvo, mas não consegui atualizar a visualização pública.',!synced);
-      };
-    }
+    if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta 3 pontos e as demais punições descontam o valor informado. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertências (−3 cada)</th><th>Outra punição (pontos)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="10">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
     if(which==='media') host.innerHTML=`<h3>Publicar foto ou link do YouTube</h3><p class="cka-muted">Selecione várias imagens de uma vez. Cada arquivo será cadastrado na etapa escolhida.</p><form class="cka-form" id="cka-media">${field('Etapa','race_id','select',{required:true,options:raceOpts})}${field('Tipo','media_type','select',{options:'<option value="photo">Foto</option><option value="youtube">YouTube</option>'})}${field('Título (opcional; aplicado às imagens)','title','text')}${field('Descrição','description')}${field('Piloto relacionado (opcional)','pilot_id','select',{options:'<option value="">Não relacionado</option>'+pilotOpts})}${field('Arquivos de imagem (selecione várias)','image','file',{accept:'image/jpeg,image/png,image/webp',multiple:true})}${field('Link do YouTube','youtube_url','url')}<label style="display:flex;align-items:center;gap:8px"><input name="is_published" type="checkbox"> Publicar imediatamente</label><button class="cka-action primary">Salvar mídia</button></form><h3>Fotos e vídeos cadastrados</h3><div class="cka-media-bulk-actions"><label style="display:flex;align-items:center;gap:8px"><input class="cka-media-select" type="checkbox" data-select-all-media> Selecionar todos</label><button type="button" class="cka-action cka-delete-media" data-delete-selected-media disabled>Excluir selecionados</button></div><div class="cka-admin-media-list" data-admin-media-list aria-live="polite"><p class="cka-muted">Carregando mídias…</p></div>`;
+    if(focusRaceId&&which==='race')host.querySelector('[name="race_id"]').value=focusRaceId;
     bindEditor(which,host);
   }
   function bindEditor(which,host) {
@@ -1786,7 +1994,7 @@
       const clearDraft=raceId=>{try{localStorage.removeItem(draftKey(raceId));}catch{}try{sessionStorage.removeItem(draftKey(raceId));}catch{}};
       const saveDraft=()=>{
         if(!select.value)return;
-        const draft={publish:form.elements.publish.checked,rows:[...rows.querySelectorAll('tr[data-pilot-id]')].map(tr=>({pilotId:tr.dataset.pilotId,team:tr.querySelector('[name="team_id"]').value,status:tr.querySelector('[name="status"]').value,position:tr.querySelector('[name="finish_position"]').value,bestLap:tr.querySelector('[name="best_lap"]').value,gap:tr.querySelector('[name="gap_display"]').value,shirt:tr.querySelector('[name="cka_shirt"]').checked,warning:tr.querySelector('[name="warning"]').checked}))};
+        const draft={publish:form.elements.publish.checked,rows:[...rows.querySelectorAll('tr[data-pilot-id]')].map(tr=>({pilotId:tr.dataset.pilotId,team:tr.querySelector('[name="team_id"]').value,status:tr.querySelector('[name="status"]').value,position:tr.querySelector('[name="finish_position"]').value,bestLap:tr.querySelector('[name="best_lap"]').value,gap:tr.querySelector('[name="gap_display"]').value,shirt:tr.querySelector('[name="cka_shirt"]').checked,warning:Number(tr.querySelector('[name="warning"]').value),other:tr.querySelector('[name="other_penalty"]').value}))};
         const key=draftKey(select.value),value=JSON.stringify(draft);
         try{localStorage.setItem(key,value);}catch(error){try{sessionStorage.setItem(key,value);}catch{console.warn('CKA: não foi possível guardar o rascunho local.',error);}}
       };
@@ -1797,8 +2005,9 @@
         added.add(pilotId);
         const shirt=adjustments.find(a=>a.kind==='bonus'&&a.reason_code==='cka_shirt');
         const warning=adjustments.find(a=>a.kind==='penalty'&&a.reason_code==='warning');
+        const other=adjustments.find(a=>a.kind==='penalty'&&a.reason_code==='other_penalty');
         const lap=data.best_lap_ms?`${String(Math.floor(data.best_lap_ms/60000)).padStart(2,'0')}:${String(Math.floor(data.best_lap_ms/1000)%60).padStart(2,'0')}.${String(data.best_lap_ms%1000).padStart(3,'0')}`:'';
-        rows.insertAdjacentHTML('beforeend',`<tr data-pilot-id="${html(pilotId)}"><td class="cka-pilot-cell">${html(pilot.display_name)}</td><td><select name="team_id">${teamOptions}</select></td><td><select name="status"><option value="finished">Concluiu</option><option value="dnf">Abandonou</option><option value="dns">Não largou</option><option value="absent">Ausente</option><option value="disqualified">Desclassificado</option></select></td><td><input name="finish_position" type="number" min="1" placeholder="—"></td><td><input name="best_lap" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 0103607"></td><td><input name="gap_display" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 6981 ou 1 volta"></td><td><input class="cka-check" name="cka_shirt" type="checkbox" aria-label="Camisa CKA, mais 5 pontos"></td><td><input class="cka-check" name="warning" type="checkbox" aria-label="Recebeu advertência, menos 3 pontos"></td><td><button class="cka-action" type="button" data-remove-pilot>Remover</button></td></tr>`);
+        rows.insertAdjacentHTML('beforeend',`<tr data-pilot-id="${html(pilotId)}"><td class="cka-pilot-cell">${html(pilot.display_name)}</td><td><select name="team_id">${teamOptions}</select></td><td><select name="status"><option value="finished">Concluiu</option><option value="dnf">Abandonou</option><option value="dns">Não largou</option><option value="absent">Ausente</option><option value="disqualified">Desclassificado</option></select></td><td><input name="finish_position" type="number" min="1" placeholder="—"></td><td><input name="best_lap" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 0103607"></td><td><input name="gap_display" type="text" inputmode="numeric" autocomplete="off" placeholder="Só números: 6981 ou 1 volta"></td><td><input class="cka-check" name="cka_shirt" type="checkbox" aria-label="Camisa CKA, mais 5 pontos"></td><td><select name="warning" aria-label="Advertências, menos 3 pontos cada"><option value="0">Nenhuma</option><option value="1">1 (−3)</option><option value="2">2 (−6)</option><option value="3">3 (−9)</option></select></td><td><input name="other_penalty" type="number" min="0" max="99" placeholder="0" aria-label="Pontos perdidos por outra punição"></td><td><button class="cka-action" type="button" data-remove-pilot>Remover</button></td></tr>`);
         const tr=rows.querySelector(`tr[data-pilot-id="${CSS.escape(pilotId)}"]`);
         tr.querySelector('[name="team_id"]').value=data.team_id||pilot.default_team_id||'';
         tr.querySelector('[name="status"]').value=data.status||'finished';
@@ -1806,7 +2015,8 @@
         tr.querySelector('[name="best_lap"]').value=lap;
         tr.querySelector('[name="gap_display"]').value=data.gap_display||'';
         tr.querySelector('[name="cka_shirt"]').checked=!!shirt;
-        tr.querySelector('[name="warning"]').checked=!!warning;
+        tr.querySelector('[name="warning"]').value=String(Math.min(3,Math.round((warning?.points||0)/3)));
+        tr.querySelector('[name="other_penalty"]').value=other?.points||'';
         tr.querySelector('[name="best_lap"]').addEventListener('input',event=>{event.currentTarget.value=event.currentTarget.value.replace(/[^\d:.+]/g,'');saveDraft();});
         tr.querySelector('[name="gap_display"]').addEventListener('input',saveDraft);
         const normalizeLapInput=event=>{const input=event.currentTarget,ms=parseLap(input.value);if(ms!=null)input.value=formatLap(ms);saveDraft();};
@@ -1819,8 +2029,8 @@
       };
       form.querySelector('[data-add-pilot]').onclick=()=>{const id=addPilot.value;if(!id)return status(adminBox,'Escolha um piloto para adicionar.',true);if(added.has(id))return status(adminBox,'Esse piloto já está na lista desta etapa.',true);rowMarkup(id);addPilot.value='';saveDraft();};
       select.onchange=async()=>{
-        added.clear();rows.innerHTML='<tr><td class="cka-result-empty" colspan="9">Carregando resultados da etapa…</td></tr>';
-        if(!select.value){rows.innerHTML='<tr><td class="cka-result-empty" colspan="9">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr>';return;}
+        status(adminBox,'');added.clear();rows.innerHTML='<tr><td class="cka-result-empty" colspan="10">Carregando resultados da etapa…</td></tr>';
+        if(!select.value){rows.innerHTML='<tr><td class="cka-result-empty" colspan="10">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr>';return;}
         const raceId=select.value;
         const [result,adjustmentResult]=await Promise.all([
           db.from('cka_race_results').select('pilot_id,team_id,status,finish_position,best_lap_ms,gap_display').eq('race_id',raceId),
@@ -1841,15 +2051,24 @@
             const tr=rows.querySelector(`tr[data-pilot-id="${CSS.escape(item.pilotId)}"]`);if(!tr)continue;
             tr.querySelector('[name="team_id"]').value=item.team||'';tr.querySelector('[name="status"]').value=item.status||'finished';
             tr.querySelector('[name="finish_position"]').value=item.position||'';tr.querySelector('[name="best_lap"]').value=item.bestLap||'';tr.querySelector('[name="gap_display"]').value=item.gap||'';
-            tr.querySelector('[name="cka_shirt"]').checked=!!item.shirt;tr.querySelector('[name="warning"]').checked=!!item.warning;
+            tr.querySelector('[name="cka_shirt"]').checked=!!item.shirt;tr.querySelector('[name="warning"]').value=String(Number(item.warning)||0);tr.querySelector('[name="other_penalty"]').value=item.other||'';
           }
           form.elements.publish.checked=!!draft.publish;
           status(adminBox,'Rascunho recuperado neste navegador. Confira os dados antes de salvar.');
         }
-        if(!rows.children.length)rows.innerHTML='<tr><td class="cka-result-empty" colspan="9">Nenhum resultado cadastrado nesta etapa. Adicione os pilotos para começar.</td></tr>';
+        let fromCheckin=0;
+        if(!results.length&&!recoveredDraft){
+          const checkin=await db.from('cka_grid_presenca').select('pilot_id,cka_shirt').eq('race_id',raceId).eq('attendance','present').order('planned_position');
+          if(select.value!==raceId)return;
+          for(const item of checkin.data||[]){
+            rowMarkup(item.pilot_id,{},item.cka_shirt?[{kind:'bonus',reason_code:'cka_shirt'}]:[]);
+            fromCheckin=rows.children.length;
+          }
+        }
+        if(!rows.children.length)rows.innerHTML='<tr><td class="cka-result-empty" colspan="10">Nenhum resultado cadastrado nesta etapa. Adicione os pilotos para começar.</td></tr>';
         if(!recoveredDraft){
           const selectedRace=state.races.find(item=>item.id===raceId);
-          status(adminBox,selectedRace?.results_published?'Etapa publicada. Ao salvar, as alterações serão recalculadas na classificação.':'Etapa em rascunho: para exibir os resultados e atualizar os pontos, marque “Publicar etapa após salvar”.');
+          status(adminBox,fromCheckin?`${fromCheckin} piloto(s) presentes no check-in. Informe a posição de chegada de cada um.`:selectedRace?.results_published?'Etapa publicada. Ao salvar, as alterações serão recalculadas na classificação.':'Etapa em rascunho: para exibir os resultados e atualizar os pontos, marque “Publicar etapa após salvar”.');
         }
       };
       const parseLap=value=>{
@@ -1897,9 +2116,9 @@
           if(gap.gap_ms!=null)tr.querySelector('[name="gap_display"]').value=gap.gap_display;
         }
         const prepared=trs.map(tr=>{
-          const pilot=pilotById(tr.dataset.pilotId),stat=tr.querySelector('[name="status"]').value,lapText=tr.querySelector('[name="best_lap"]').value.trim(),gap=parseGap(tr.querySelector('[name="gap_display"]').value),shirt=tr.querySelector('[name="cka_shirt"]').checked,warning=tr.querySelector('[name="warning"]').checked;
+          const pilot=pilotById(tr.dataset.pilotId),stat=tr.querySelector('[name="status"]').value,lapText=tr.querySelector('[name="best_lap"]').value.trim(),gap=parseGap(tr.querySelector('[name="gap_display"]').value),shirt=tr.querySelector('[name="cka_shirt"]').checked,warning=Number(tr.querySelector('[name="warning"]').value),other=Math.trunc(Number(tr.querySelector('[name="other_penalty"]').value))||0;
           const row={season_id:race.season_id,race_id:race.id,pilot_id:pilot.id,team_id:tr.querySelector('[name="team_id"]').value||null,status:stat,finish_position:stat==='finished'?(Number(tr.querySelector('[name="finish_position"]').value)||null):null,best_lap_ms:lapText?parseLap(lapText):null,...gap};
-          return {pilot,row,shirt,warning};
+          return {pilot,row,shirt,warning,other};
         });
         const positions=new Map();
         for(const item of prepared){
@@ -1941,12 +2160,15 @@
         const pilotIds=prepared.map(item=>item.pilot.id);
         const adjustments=prepared.flatMap(item=>[
           ...(item.shirt?[{season_id:race.season_id,race_id:race.id,pilot_id:item.pilot.id,kind:'bonus',reason_code:'cka_shirt',points:5,note:'Camisa CKA'}]:[]),
-          ...(item.warning?[{season_id:race.season_id,race_id:race.id,pilot_id:item.pilot.id,kind:'penalty',reason_code:'warning',points:3,note:'Advertência: −3 pontos'}]:[])
+          ...(item.warning?[{season_id:race.season_id,race_id:race.id,pilot_id:item.pilot.id,kind:'penalty',reason_code:'warning',points:3*item.warning,note:`${item.warning} advertência(s): −${3*item.warning} pontos`}]:[]),
+          ...(item.other>0?[{season_id:race.season_id,race_id:race.id,pilot_id:item.pilot.id,kind:'penalty',reason_code:'other_penalty',points:item.other,note:`Punição: −${item.other} pontos`}]:[])
         ]);
         const adjustmentOps=[];
         if(adjustments.length)adjustmentOps.push(db.from('cka_race_adjustments').upsert(adjustments,{onConflict:'race_id,pilot_id,kind,reason_code'}));
         const noShirtIds=prepared.filter(item=>!item.shirt).map(item=>item.pilot.id);
         const noWarningIds=prepared.filter(item=>!item.warning).map(item=>item.pilot.id);
+        const noOtherIds=prepared.filter(item=>!(item.other>0)).map(item=>item.pilot.id);
+        if(noOtherIds.length)adjustmentOps.push(db.from('cka_race_adjustments').delete().eq('race_id',race.id).eq('kind','penalty').eq('reason_code','other_penalty').in('pilot_id',noOtherIds));
         if(noShirtIds.length)adjustmentOps.push(db.from('cka_race_adjustments').delete().eq('race_id',race.id).eq('kind','bonus').eq('reason_code','cka_shirt').in('pilot_id',noShirtIds));
         if(noWarningIds.length)adjustmentOps.push(db.from('cka_race_adjustments').delete().eq('race_id',race.id).eq('kind','penalty').eq('reason_code','warning').in('pilot_id',noWarningIds));
         if(removedIds.length)adjustmentOps.push(db.from('cka_race_adjustments').delete().eq('race_id',race.id).in('pilot_id',removedIds));
@@ -1956,7 +2178,7 @@
         const saved=prepared.length;
         if(form.elements.publish.checked){const {error}=await db.from('cka_races').update({results_published:true,status:'completed'}).eq('id',race.id);if(error)return status(adminBox,`Resultados salvos, mas não foi possível publicar a etapa: ${error.message}`,true);}
         const published=!!(form.elements.publish.checked||race.results_published);
-        if(form.elements.publish.checked)race.results_published=true;
+        if(form.elements.publish.checked)Object.assign(race,{results_published:true,status:'completed'});
         const synced=await refreshPublicData();
         if(synced)clearDraft(race.id);
         status(adminBox,synced?(published?`${saved} resultado(s) salvos e publicados. Classificações, pontos, vitórias, pódios, equipes, resultados e calendário foram atualizados.`:`${saved} resultado(s) salvos como rascunho. Para atualizar a área pública, marque “Publicar etapa após salvar”. A camisa aplica +5 e a advertência segue a regra dos descartes.`):`Resultados gravados, mas não consegui atualizar a visualização pública: ${publicState.error?.message||'erro de conexão'}.`,!synced);

@@ -331,3 +331,96 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
   }
   html.cka-light-theme #teams :is(td.team-score-counted,.team-score-mobile-row.is-counted>b)::after {color:#684000!important}
 }
+
+/* Admin 2027: painel, cadastros, calendário e check-in */
+@layer racePages {
+  #cka-editor{min-width:0}
+  #cka-editor h3{margin:34px 0 10px!important;font-size:clamp(24px,3vw,34px)!important;overflow-wrap:anywhere}
+  #cka-editor>h3:first-child{margin-top:0!important}
+  #cka-admin .cka-status:empty{display:none}
+  #cka-admin .cka-status:not(:empty){
+    position:sticky;bottom:12px;z-index:5;margin:18px 0 0;padding:12px 16px!important;
+    border-radius:8px;border:1px solid #3a6a52;background:#0f2a20!important;font-weight:bold;color:#e9fff2!important;
+  }
+  #cka-admin .cka-status[style*="255, 156, 145"]{background:#3a1613!important;border-color:#9c4a3f}
+  .adm-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .adm-numbers,.adm-count{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+  .adm-numbers span,.adm-count span{padding:12px 14px;border:1px solid var(--rule);border-radius:10px;color:var(--secondary);font-size:13px}
+  .adm-numbers b,.adm-count b{display:block;color:var(--ink);font:italic 900 34px/1 Race}
+  .adm-steps,.adm-grid{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}
+  .adm-steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--rule);border-radius:10px}
+  .adm-steps li>span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--rule);font-weight:bold}
+  .adm-steps .is-done>span{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+  .adm-steps p{margin:4px 0 0!important;color:var(--secondary)!important;font-size:14px}
+  .adm-fill,.adm-buttons{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+  .adm-fill{margin:16px 0}
+  #cka-admin :is(.adm-fill,.adm-calendar,.adm-person,.adm-gridbar) label{display:grid;gap:5px;color:var(--secondary);font-size:13px;min-width:0}
+  #cka-admin :is(.adm-fill,.adm-calendar,.adm-person) :is(input:not([type=checkbox]),select){min-height:44px;width:100%;padding:8px 10px;font:inherit;font-size:16px;box-sizing:border-box}
+  .adm-calendar{display:grid;gap:8px;margin-bottom:18px}
+  .adm-calendar fieldset{display:grid;grid-template-columns:170px 130px minmax(0,1fr) 160px;gap:12px;align-items:start;margin:0;padding:8px 14px 14px;border:1px solid var(--rule);border-radius:10px;min-width:0}
+  .adm-calendar legend{padding:0 6px;color:var(--accent);font-weight:bold}
+  .adm-calendar output{display:flex;align-items:center;min-height:44px;color:var(--ink);font-weight:bold}
+  .adm-list{display:grid;gap:6px}
+  .adm-person{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 14px;border:1px solid var(--rule);border-radius:10px}
+  .adm-person:has([data-assign]){grid-template-columns:44px minmax(0,1fr) minmax(140px,240px)}
+  .adm-person[data-source]{grid-template-columns:minmax(0,1fr) 100px 150px;margin-bottom:6px}
+  .adm-person>b{min-width:34px;color:var(--accent);font:italic 900 28px/1 Race}
+  #cka-admin .adm-person .adm-pick{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--ink);font-size:15px;cursor:pointer}
+  #cka-admin :is(.adm-pick,.adm-gridbar,.adm-call) input[type=checkbox]{width:20px;height:20px;margin:0;flex:none}
+  .adm-person small,.adm-who small,.adm-teams small{display:block;margin-top:3px;color:var(--secondary);font-size:13px;font-weight:400}
+  #cka-admin :is(.adm-person,.adm-grid) :is(img.avatar,.placeholder){width:42px!important;height:42px!important;min-width:42px!important;margin:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 15%!important}
+  .is-off{opacity:.6}
+  .adm-import{margin:22px 0;padding:14px 16px;border:1px solid var(--rule);border-radius:10px}
+  .adm-import summary{cursor:pointer;font-weight:bold;min-height:28px}
+  .adm-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+  .adm-teams article{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;border:1px solid var(--rule);border-top:3px solid var(--accent);border-radius:10px}
+  .adm-teams p{margin:0!important;flex:1}
+  .adm-alert{margin:12px 0!important;padding:12px 14px;border-left:4px solid #e9a13b;border-radius:6px;background:#e9a13b22;color:var(--ink)!important}
+  .adm-alert button{margin-left:8px}
+  .adm-grid li{display:grid;grid-template-columns:58px 42px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--rule);border-left:5px solid var(--rule);border-radius:10px}
+  .adm-grid .is-present{border-left-color:#1f9a5c}
+  .adm-grid .is-absent{border-left-color:#b8412f}
+  .adm-grid .is-absent :is(.adm-who,img){opacity:.55}
+  #cka-admin .adm-grid .adm-pos{width:58px;min-height:46px;padding:0!important;text-align:center;font:italic 900 26px/46px Race;box-sizing:border-box;appearance:textfield}
+  .adm-grid .adm-pos::-webkit-inner-spin-button{display:none}
+  .adm-who strong{overflow-wrap:anywhere}
+  .adm-move{display:flex;gap:4px}
+  #cka-admin :is(.adm-move,.adm-call) button{min-height:46px;min-width:44px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);font:bold 14px Arial;cursor:pointer}
+  .adm-call{display:flex;gap:6px;align-items:center}
+  #cka-admin .adm-call [data-set=present][aria-pressed=true]{background:#187144;border-color:#187144;color:#fff}
+  #cka-admin .adm-call [data-set=absent][aria-pressed=true]{background:#a93524;border-color:#a93524;color:#fff}
+  .adm-call label{display:flex;align-items:center;gap:7px;min-height:46px;padding:0 6px;color:var(--ink);font-size:14px;cursor:pointer}
+  .adm-call label:has(:disabled){opacity:.45}
+  .adm-gridbar{position:sticky;bottom:0;z-index:4;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 -4px;padding:12px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-card)}
+  #cka-admin .adm-gridbar label{display:flex;align-items:center;gap:9px;min-height:44px;color:var(--ink);font-weight:bold;cursor:pointer}
+  .adm-gridbar [data-save]{color:var(--secondary);font-size:14px}
+  #cka-admin:has(.adm-gridbar) .cka-status:not(:empty){bottom:84px}
+  @media(max-width:900px){
+    .adm-calendar fieldset{grid-template-columns:1fr 1fr}
+    .adm-grid li{grid-template-columns:52px 42px minmax(0,1fr) auto;gap:10px}
+    #cka-admin .adm-grid .adm-pos{width:52px}
+    .adm-call{grid-column:1/-1}
+    .adm-call button{flex:1}
+  }
+  @media(max-width:560px){
+    .adm-steps li{grid-template-columns:30px minmax(0,1fr)}
+    .adm-steps button{grid-column:1/-1}
+    .adm-person[data-source]{grid-template-columns:1fr 1fr}
+    .adm-person .adm-pick{grid-column:1/-1}
+    .adm-person{gap:10px;padding:9px 10px}
+    .adm-person:has([data-assign]){grid-template-columns:44px minmax(0,1fr)}
+    .adm-person label:has([data-assign]){grid-column:1/-1}
+    .adm-numbers span,.adm-count span{padding:10px}
+    .adm-grid li{grid-template-columns:52px 42px minmax(0,1fr)}
+    .adm-move{display:none}
+  }
+}
+/* Grid público de 2027 */
+#cka-inicio-2027 [data-season-grid]{margin-bottom:58px}
+#cka-inicio-2027 .season-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.season-grid li{display:grid;grid-template-columns:48px 44px minmax(0,1fr);gap:12px;align-items:center;padding:12px 16px;border-radius:10px;background:var(--tile);border-left:4px solid var(--accent);font-weight:bold}
+.season-grid li:nth-child(even){position:relative;top:22px}
+.season-grid b{font:italic 900 34px/1 Race;color:var(--accent)}
+.season-grid small{display:block;margin-top:4px;font-weight:400}
+#cka-inicio-2027 .season-grid{padding-bottom:22px}
+@media(max-width:560px){#cka-inicio-2027 .season-grid{grid-template-columns:1fr}.season-grid li:nth-child(even){top:0}}
