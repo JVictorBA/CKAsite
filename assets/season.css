@@ -254,3 +254,52 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
   #cka-admin .cka-tabs button.active,.race-page .cka-archive-nav button[aria-pressed=true]{background:#173e63!important}
   #cka-admin .cka-form .primary{min-height:46px}
 }
+
+@font-face{font-family:Roster;src:url(roster.woff2);font-weight:800;font-display:swap}
+@layer racePages {
+  #cka-historico .cka-archive-content>[hidden]{display:none!important}
+  #pilotcards{display:block!important;border:0!important;background:transparent!important;overflow:visible!important}
+  .archive-pilots,.archive-teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 32px;align-items:start}
+  .archive-teams{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :is(.archive-pilots,.archive-teams)>article{
+    --stripe:#ed581d;
+    background:var(--surface-card);border:1px solid var(--rule);border-radius:12px;overflow:hidden;
+    box-shadow:0 5px 18px #14253b06;transition:transform .2s,box-shadow .2s;
+  }
+  :is(.archive-pilots,.archive-teams)>article:hover{transform:translateY(-2px);box-shadow:0 14px 30px #14253b24}
+  .archive-teams>article{border-top:4px solid var(--stripe)}
+  .archive-portrait,.archive-strip{display:flex;height:260px;position:relative;background:#173452;overflow:hidden}
+  .archive-portrait b{position:absolute;top:0;left:0;padding:4px 10px;background:#173452dd;font:italic 900 40px/1.1 Race;color:white}
+  .archive-strip{height:150px}
+  .archive-initials{display:grid;place-items:center;background:linear-gradient(145deg,#334f71,#0b2036);color:#fff;font:800 32px Roster}
+  .archive-portrait .archive-initials{font-size:86px}
+  :is(.archive-strip,.archive-portrait)>:is(img.avatar,.archive-initials){
+    flex:1 1 0!important;width:0!important;min-width:0!important;height:100%!important;
+    object-fit:cover!important;object-position:center 18%!important;border:0!important;border-radius:0!important;
+  }
+  .archive-bio{border-top:4px solid var(--stripe);padding:17px;color:var(--ink)}
+  .archive-teams .archive-bio{padding:22px 24px 24px}
+  .archive-bio>span{font:800 11px Arial;letter-spacing:1.6px;color:var(--accent);text-transform:uppercase}
+  #cka-historico .archive-bio h3{font:800 27px/1.1 Roster,Arial!important;margin:4px 0!important;text-transform:none!important;letter-spacing:0!important}
+  #cka-historico .archive-teams h3,.archive-bio>strong{font:800 34px/1.1 Roster,Arial!important;margin:8px 0!important}
+  .archive-bio>strong{color:var(--accent)}
+  .archive-bio details{margin-top:12px;color:var(--secondary)}
+  .archive-bio summary{cursor:pointer}
+  .archive-member{display:flex;align-items:center;gap:13px;margin-top:10px;font-weight:bold;color:var(--ink)}
+  .archive-member :is(img,.archive-initials){width:38px!important;min-width:38px!important;height:38px!important;border-radius:50%!important;font-size:18px}
+  .archive-metrics{display:flex;justify-content:space-between;color:var(--secondary);border-top:1px solid var(--rule);margin-top:14px;padding-top:12px;font-size:11px}
+  .archive-metrics b{display:block;color:var(--ink);font-size:22px}
+  @media(max-width:1000px){
+    .archive-pilots{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .archive-teams{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:760px){
+    .archive-pilots{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .archive-teams{grid-template-columns:1fr}
+    .archive-portrait{height:220px}
+  }
+  @media(max-width:490px){
+    .archive-pilots{grid-template-columns:1fr}
+    .archive-portrait{height:260px}
+  }
+}

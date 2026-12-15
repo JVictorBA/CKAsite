@@ -896,7 +896,7 @@
     main.append(s); return s.querySelector('.cka-content');
   }
   function activate(id) {
-    if (id === 'cka-sobre' || location.hash === '#sobre-nos') {
+    if (id === 'cka-sobre' || location.hash === '#sobre-nos' || (id !== 'cka-historico' && location.hash.startsWith('#2026-'))) {
       history.replaceState(null, '', location.pathname + location.search + (id === 'cka-sobre' ? '#sobre-nos' : ''));
     }
     document.querySelectorAll('.tabs .tab').forEach(b => b.classList.toggle('active', b.dataset.panel === id));
@@ -1038,7 +1038,8 @@
   const archiveContent = archiveBox.querySelector('.cka-archive-content');
   const archiveNav = archiveContent.firstElementChild;
   const archiveSections = [
-    ['classificacao', 'Pilotos'],
+    ['classificacao', 'Classificação geral'],
+    ['pilotos', 'Pilotos'],
     ['equipes', 'Equipes'],
     ['resultados', 'Resultados por etapa'],
     ['cka-fotos', 'Fotos', 'photo'],
@@ -1067,17 +1068,15 @@
   for (const entry of archiveSections) {
     entry.button.addEventListener('click', () => {
       selectArchiveSection(entry);
+      const anchor = ['pilotos','equipes'].includes(entry.section.id) ? '#2026-'+entry.section.id : '';
+      history.replaceState(null,'',location.pathname+location.search+anchor);
       if (entry.mediaType) loadMedia(entry.mediaType);
     });
   }
-  nav.querySelector('[data-panel="pilotos"]')?.remove();
-  const pilotProfiles = document.getElementById('pilotos');
-  pilotProfiles.classList.remove('panel', 'active');
-  const profilesDisclosure = document.createElement('details');
-  profilesDisclosure.className = 'cka-archive-profiles';
-  profilesDisclosure.innerHTML = '<summary>Perfis dos pilotos de 2026</summary>';
-  profilesDisclosure.append(pilotProfiles);
-  archiveSections[0].section.append(profilesDisclosure);
+  const teamCards = document.createElement('div');
+  teamCards.className = 'archive-teams';
+  document.querySelector('#equipes .scroll').before(teamCards);
+  document.querySelector('#pilotos .head p').textContent = 'Classificação final de 2026 · Pódios até o 5º lugar';
   selectArchiveSection(archiveSections[0]);
   makeTab('cka-historico', 'Campeonatos anteriores');
   const storyBox = makePanel('cka-sobre', 'Sobre nós');
@@ -1096,14 +1095,24 @@
       </figure>
     </article>`;
   const storyTab = makeTab('cka-sobre', 'Sobre nós');
-  window.addEventListener('hashchange', () => {
-    if (location.hash === '#sobre-nos') activate('cka-sobre');
-  });
-  activate(location.hash === '#sobre-nos' ? 'cka-sobre' : 'cka-inicio-2027');
+  function openLinkedPage() {
+    if (location.hash === '#sobre-nos') {
+      activate('cka-sobre');
+      return;
+    }
+    const linked = archiveSections.find(entry=>'#2026-'+entry.section.id===location.hash);
+    if (!linked) { activate('cka-inicio-2027'); return; }
+    archiveBox.querySelector('details').open=true;
+    activate('cka-historico');
+    linked.button.click();
+  }
+  window.addEventListener('hashchange', openLinkedPage);
+  if (location.hash.startsWith('#2026-') || location.hash==='#sobre-nos') openLinkedPage();
+  else activate('cka-inicio-2027');
   homeBox.querySelector('[data-archive]').onclick = () => {
     activate('cka-historico');
     archiveBox.querySelector('details').open=true;
-    selectArchiveSection(archiveSections[0]);
+    archiveSections[0].button.click();
     window.scrollTo(0,0);
   };
   if (location.hash === '#sobre-nos') storyTab.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -1274,6 +1283,29 @@
     replaceHTML(root,header+rows);
     const meta=document.querySelector('#classificacao .head>p'); if(meta)meta.textContent=`${pilots.length} pilotos · ${races.length} etapas publicadas · Δ = variação vs. etapa anterior`;
   }
+  function archivePortrait(pilot) {
+    if (photoUrl(pilot)) return avatarMarkup(pilot);
+    const initials = pilot.display_name.split(/\s+/).slice(0,2).map(word=>word[0]).join('');
+    return `<span class="archive-initials">${html(initials)}</span>`;
+  }
+  function renderTeamCards(ranked) {
+    const colors = {'EFK':'#00a98e','Red Bull':'#3158ba','McLaren':'#ef7622','Ferrari':'#dd2939','Miro - Stop & Go':'#895fbe'};
+    const openTeams = new Set([...teamCards.querySelectorAll('details[open]')].map(el=>el.dataset.roster));
+    replaceHTML(teamCards,ranked.map(({team,total,pilots},index)=>{
+      const members = [...pilots.values()].sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));
+      return `<article style="--stripe:${colors[team.name] || '#3975ac'}">
+        <div class="archive-strip">${members.map(p=>archivePortrait(p)).join('')}</div>
+        <div class="archive-bio">
+          <span>${index+1}º lugar · Equipe</span>
+          <h3>${html(team.name)}</h3><strong>${total} pts</strong>
+          <details data-roster="${html(team.id)}" ${openTeams.has(team.id)?'open':''}>
+            <summary>Ver ${members.length} pilotos</summary>
+            ${members.map(p=>`<div class="archive-member">${archivePortrait(p)}${html(p.display_name)}</div>`).join('')}
+          </details>
+        </div>
+      </article>`;
+    }).join(''));
+  }
   function renderLiveTeams() {
     const root=document.querySelector('#teams');if(!root)return;
     const races=publicState.races.filter(r=>r.status==='completed'&&r.results_published);
@@ -1305,6 +1337,7 @@
       });
     });
     const ranked=[...scores.values()].sort((a,b)=>b.total-a.total||a.team.name.localeCompare(b.team.name,'pt-BR'));
+    renderTeamCards(ranked);
     const header='<div class="teamrow headrow"><span>Pos.</span><span>Equipe</span><span>Pontos</span></div>';
     replaceHTML(root,header+ranked.map((entry,index)=>{
       const members=[...entry.pilots.values()].sort((a,b)=>a.display_name.localeCompare(b.display_name,'pt-BR'));
@@ -1354,24 +1387,23 @@
   function renderLivePilots() {
     const root=document.querySelector('#pilotcards');if(!root)return;
     const races=publicState.races.filter(r=>r.status==='completed'&&r.results_published);
-    const raceIds=new Set(races.map(r=>r.id));
-    const ordered=publicState.pilots.map(pilot=>{
-      const stats=publicState.standings.find(row=>row.pilot_id===pilot.id)||{};
-      const points=publicState.stagePoints.filter(row=>row.pilot_id===pilot.id&&raceIds.has(row.race_id));
-      const scoreOf=row=>(Number(row.race_points)||0)-(Number(row.penalty_points)||0);
-      const discardCount=Math.min(2,Math.max(0,races.length-1));
-      const positionForDiscard=row=>{const position=Number(row.finish_position);return row.finish_position==null||!Number.isFinite(position)||position<1?Number.POSITIVE_INFINITY:position};
-      const discarded=[...points].sort((a,b)=>{const byWorstPosition=positionForDiscard(b)-positionForDiscard(a);return Number.isNaN(byWorstPosition)||byWorstPosition===0?Number(a.round_number)-Number(b.round_number):byWorstPosition}).slice(0,discardCount);
-      const total=points.reduce((sum,row)=>sum+scoreOf(row),0)+points.reduce((sum,row)=>sum+(Number(row.bonus_points)||0),0)-discarded.reduce((sum,row)=>sum+(Number(row.race_points)||0),0);
-      return {...pilot,stats,points:total,wins:Number(stats.wins)||0,podiums:points.filter(row=>row.result_status==='finished'&&Number(row.finish_position)<=5).length,starts:Number(stats.starts)||0};
-    }).sort((a,b)=>b.points-a.points||a.pilot_number-b.pilot_number);
-    const teamColors={'EFK':['#07594f','#00a98e'],'Red Bull':['#101d55','#3158ba'],'McLaren':['#813300','#ef7622'],'Ferrari':['#75151b','#dd2939'],'Miro - Stop & Go':['#3c285e','#895fbe'],'Miro - Stop and Go':['#3c285e','#895fbe']};
-    const grouped=new Map();
-    ordered.forEach(pilot=>{const teamName=publicState.teams.find(team=>team.id===pilot.default_team_id)?.name||'Sem equipe';if(!grouped.has(teamName))grouped.set(teamName,[]);grouped.get(teamName).push(pilot);});
-    const teamSections=[...grouped.entries()].map(([teamName,members])=>{const colors=teamColors[teamName]||['#17415c','#277da1'];const cards=members.map(p=>`<article class="pilot-card" data-pilot-id="${html(p.id)}" style="--pilot-team-dark:${colors[0]};--pilot-team-light:${colors[1]}">${avatarMarkup(p)}<h3>${html(p.display_name)}</h3><span class="team">${html(teamName)}</span><div class="pilot-detail-stats"><div><b>${p.points}</b><span>Pontos</span></div><div><b>${p.wins}</b><span>Vitórias</span></div><div><b>${p.podiums}</b><span>Pódios</span></div><div><b>${p.starts}</b><span>Etapas</span></div></div></article>`).join('');return `<section class="pilot-team-section" style="--pilot-team-dark:${colors[0]};--pilot-team-light:${colors[1]}"><h3 class="pilot-team-heading">${html(teamName)}<small>${members.length} ${members.length===1?'piloto':'pilotos'}</small></h3><div class="pilot-team-grid" style="--team-pilot-count:${members.length}">${cards}</div></section>`;}).join('');
+    const ordered=driverRanking(publicState,races).map(pilot=>({
+      ...pilot,points:pilot.finalPoints,starts:Number(pilot.stats.starts)||0
+    }));
+    const profiles=ordered.map((pilot,index)=>`
+      <article data-pilot-id="${html(pilot.id)}">
+        <div class="archive-portrait"><b>${String(index+1).padStart(2,'0')}</b>${archivePortrait(pilot)}</div>
+        <div class="archive-bio">
+          <span>${html(pilot.teamName)}</span><h3>${html(pilot.display_name)}</h3>
+          <div class="archive-metrics">
+            <span><b>${pilot.points}</b>Pontos</span>
+            <span><b>${pilot.wins}</b>Vitórias</span>
+            <span><b>${pilot.podiums}</b>Pódios</span>
+          </div>
+        </div>
+      </article>`).join('');
     root.headToHeadPilots=ordered;
-    const compareMarkup=renderPilotHeadToHead(ordered);
-    replaceHTML(root,`${compareMarkup}<div class="pilot-grid">${teamSections}</div>`);
+    replaceHTML(root,`<div class="archive-pilots">${profiles}</div>${renderPilotHeadToHead(ordered)}`);
     if(!root.dataset.headToHeadBound){
       root.dataset.headToHeadBound='true';
       root.addEventListener('change',event=>{if(event.target.matches('[data-h2h-select]')){const selects=root.querySelectorAll('[data-h2h-select]'),pilots=root.headToHeadPilots||[];if(selects.length===2&&selects[0].value===selects[1].value){const other=selects[0]===event.target?selects[1]:selects[0];other.value=[...other.options].find(option=>option.value!==event.target.value)?.value||'';}const compare=root.querySelector('.pilot-h2h');if(compare){const a=pilots.find(p=>String(p.id)===selects[0].value),b=pilots.find(p=>String(p.id)===selects[1].value);replaceHTML(compare.querySelector('.pilot-h2h-content'),buildPilotHeadToHeadContent(a,b));}}});
