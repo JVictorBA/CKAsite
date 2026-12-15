@@ -889,6 +889,10 @@
   function makePanel(id, title, intro) {
     const s = document.createElement('section'); s.id = id; s.className = 'panel cka-extra';
     s.innerHTML = `<div class="head"><div><div class="ey">Campeonato CKA</div><h2>${title}</h2></div><p>${intro || ''}</p></div><div class="cka-content"></div>`;
+    if (['cka-campeoes','cka-inscricoes-2027','cka-historico','cka-admin'].includes(id)) {
+      s.classList.add('race-page');
+      s.querySelector('.ey').textContent = id === 'cka-admin' ? 'Temporada 2027' : 'Clube Kart dos Amigos';
+    }
     main.append(s); return s.querySelector('.cka-content');
   }
   function activate(id) {
@@ -908,9 +912,9 @@
     <article class="cka-champion-card">
       <img loading="lazy" src="assets/marcelo-albuquerque-cka.png" alt="Marcelo Albuquerque com a camiseta do CKA" width="1086" height="1448">
       <div class="cka-champion-copy">
-        <p class="cka-champion-season">Temporada 2026</p>
+        <p class="cka-champion-season">Campeão de pilotos · 2026</p>
         <h3>Marcelo Albuquerque</h3>
-        <p>Campeão de pilotos</p>
+        <p>Miro - Stop &amp; Go</p>
         <dl>
           <div><dt>Pontos</dt><dd>220</dd></div>
           <div><dt>Vitórias</dt><dd>6</dd></div>
@@ -921,7 +925,13 @@
   const registrationUrl = 'https://forms.cloud.microsoft/r/hqCsGLcdt3';
   const registrationLink = `<a class="cka-2027-link" href="${registrationUrl}" target="_blank" rel="noopener noreferrer">Abrir formulário de inscrição</a>`;
   const registrationBox = makePanel('cka-inscricoes-2027', 'Inscrições 2027');
-  registrationBox.innerHTML = `<div class="cka-box"><p>Preencha sua ficha para participar da temporada 2027 do CKA.</p>${registrationLink}</div>`;
+  registrationBox.innerHTML = `<article class="join-race">
+    <div><span class="race-label">20ª edição · Brasília</span>
+      <h3>Venha para<br>o <em>grid.</em></h3>
+      <p>São 11 etapas e duas séries. A primeira largada será em 6 de março de 2027.</p>
+      ${registrationLink}<small>O formulário abre no Microsoft Forms em outra aba.</small>
+    </div>
+  </article>`;
   makeTab('cka-inscricoes-2027', 'Inscrições 2027');
 
   const season2027Dates = [
@@ -1020,7 +1030,7 @@
   regulationBox.innerHTML = `<div class="cka-regulation-intro"><div><strong>Regulamento oficial da temporada 2026</strong>Documento completo da Copa Clube Kart dos Amigos, com formato, calendário, pontuação, regras de grid, conduta e demais disposições.</div><div class="cka-regulation-actions"><a href="assets/regulamento-cka-2026.pdf" target="_blank" rel="noopener">Abrir em nova aba</a><a href="assets/regulamento-cka-2026.pdf" download>Baixar PDF</a></div></div><iframe class="cka-regulation-frame" src="assets/regulamento-cka-2026.pdf" title="Regulamento oficial da Copa Clube Kart dos Amigos 2026" loading="lazy"></iframe>`;
   const archiveBox = makePanel('cka-historico', 'Campeonatos anteriores');
   archiveBox.innerHTML = `<details class="cka-archive-season">
-    <summary>Temporada 2026</summary>
+    <summary><span>Temporada 2026</span></summary>
     <div class="cka-archive-content">
       <div class="cka-archive-nav" role="group" aria-label="Seções da temporada 2026"></div>
     </div>
@@ -1097,7 +1107,7 @@
     window.scrollTo(0,0);
   };
   if (location.hash === '#sobre-nos') storyTab.scrollIntoView({block:'nearest',inline:'nearest'});
-  const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
+  const adminBox = makePanel('cka-admin', 'Administração CKA');
   makeTab('cka-admin', 'Admin');
   const state = { admin: false, user: null, races: [], pilots: [], teams: [], initialized: false, editingPilotId: null };
   const photoLightbox=document.createElement('dialog');
@@ -1520,11 +1530,11 @@
     try { await initAdminData(); adminView(); } catch(e){showError(adminBox,e);}
   }
   function loginView() {
-    adminBox.innerHTML=`<div class="cka-box"><h3>Entrar no painel CKA</h3><form id="cka-login" class="cka-form">${field('E-mail','email','email',{required:true})}${field('Senha','password','password',{required:true})}<button class="cka-action primary">Entrar</button></form><p class="cka-status" role="status"></p></div>`;
+    adminBox.innerHTML=`<div class="cka-box race-login"><h3>Acesso da organização</h3><form id="cka-login" class="cka-form">${field('E-mail','email','email',{required:true})}${field('Senha','password','password',{required:true})}<button class="cka-action primary">Entrar</button></form><p class="cka-status" role="status"></p></div>`;
     adminBox.querySelector('#cka-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)status(adminBox,error.message,true);else renderAdmin();};
   }
   function adminView() {
-    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>Admin · Temporada 2027 · ${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="race">Resultados</button><button data-admin-tab="grid">Grid</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
+    adminBox.innerHTML=`<div class="cka-box"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong>${html(state.user.email)}</strong><button class="cka-action" id="cka-logout">Sair</button></div><div class="cka-tabs"><button data-admin-tab="race">Resultados</button><button data-admin-tab="grid">Grid</button><button data-admin-tab="schedule">Calendário</button><button data-admin-tab="team">Equipes</button><button data-admin-tab="pilots">Pilotos</button><button data-admin-tab="media">Fotos / YouTube</button></div><div id="cka-editor"></div><p class="cka-status" role="status"></p></div>`;
     adminBox.querySelector('#cka-logout').onclick=()=>db.auth.signOut().then(()=>{state.admin=false;renderAdmin();});
     adminBox.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminBox.querySelectorAll('[data-admin-tab]').forEach(x=>x.classList.toggle('active',x===b));renderEditor(b.dataset.adminTab);});
     adminBox.querySelector('[data-admin-tab="pilots"]').click();

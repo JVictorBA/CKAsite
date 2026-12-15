@@ -109,3 +109,148 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
   .club-story figure{width:min(100%,400px)}
   .club-story .race-label{letter-spacing:1px}
 }
+
+/* Shared layout for championship and administration pages. */
+.race-page{
+  --ink:#f4f7fc;
+  --accent:#ff955d;
+  --surface-card:#13283e;
+  --field:#0b1a29;
+  --rule:#344960;
+  --secondary:#b8c9dc;
+}
+.cka-light-theme .race-page{
+  --ink:#122b44;
+  --accent:#bd400e;
+  --surface-card:white;
+  --field:#f7f9fc;
+  --rule:#d6e0ea;
+  --secondary:#476078;
+}
+@layer racePages {
+  .race-page{
+    width:min(1240px,96%)!important;
+    margin:clamp(26px,4vw,58px) auto 56px!important;
+    color:var(--ink)!important;
+  }
+  .race-page>.head{margin:0 0 28px!important;display:block!important}
+  .race-page>.head p:empty{display:none!important}
+  .race-page .head .ey,.race-page .cka-champion-season{
+    font:800 11px/1.5 Arial,sans-serif!important;
+    letter-spacing:2px!important;color:var(--accent)!important;text-transform:uppercase!important;
+  }
+  .race-page .head h2,.race-page .cka-content h3,.race-page .cka-archive-season>summary{
+    font:italic 900 clamp(32px,3vw,46px)/1 Race,Impact,sans-serif!important;
+    text-transform:uppercase!important;letter-spacing:-.015em!important;color:var(--ink)!important;
+    overflow-wrap:anywhere;
+  }
+  .race-page>.head h2{font-size:clamp(40px,5.6vw,78px)!important;margin:9px 0 0!important}
+  .race-page .head p,.race-page .cka-muted{color:var(--secondary)!important}
+  .race-page .cka-champion-card,.join-race,.race-page .race-login{
+    border:0!important;border-radius:18px!important;overflow:hidden!important;
+    box-shadow:0 10px 32px #102b4712!important;
+  }
+  .race-page .cka-champion-card{
+    max-width:none!important;grid-template-columns:45% 55%!important;
+    background:linear-gradient(116deg,#182e48,#0c1e34)!important;
+    position:relative;
+  }
+  .race-page .cka-champion-card img{
+    max-height:510px!important;object-position:center top!important;
+    mask-image:linear-gradient(to right,black 66%,transparent),linear-gradient(black 75%,transparent);
+    mask-composite:intersect;
+  }
+  .race-page .cka-champion-copy{padding:clamp(22px,4vw,58px) 6%!important}
+  .race-page .cka-champion-copy h3,.race-page .join-race h3{
+    font-size:clamp(50px,6.1vw,88px)!important;color:white!important;line-height:.97!important;margin:16px 0!important;
+  }
+  .race-page .cka-champion-copy p{color:#d9e6f3!important;font-size:17px}
+  .race-page .cka-champion-copy .cka-champion-season{color:#ffa56e!important}
+  .race-page .cka-champion-copy dd{color:#ff995c!important;font:italic 900 52px/1 Race!important}
+  .race-page .cka-champion-copy dt{text-transform:uppercase;letter-spacing:1.5px;font-weight:bold}
+  .join-race{background:linear-gradient(90deg,#0e233b 5%,#102641ed 33%,#10264100 80%),url(largada.jpg) right center/cover}
+  .join-race>div{padding:clamp(30px,5vw,74px);max-width:590px}
+  .join-race .race-label,.join-race em{color:#ffa36d!important}
+  .join-race p{font:16px/1.6 Arial;color:#f6f9fc!important;max-width:350px;margin-bottom:24px}
+  .join-race small{display:block;margin-top:14px;color:#dce6f0;line-height:1.4}
+  .race-page .cka-archive-season>summary{
+    display:flex!important;align-items:center;justify-content:space-between;
+    background:linear-gradient(90deg,#10263d 15%,#10263d80),url(pista.webp) center/cover!important;
+    padding:28px 4%!important;color:white!important;border:0!important;
+    border-left:5px solid #f45c1b!important;border-radius:12px!important;
+  }
+  .cka-archive-season>summary::-webkit-details-marker{display:none}
+  .cka-archive-season>summary:after{content:'+';color:#ffab74;font:32px Arial}
+  .cka-archive-season[open]>summary:after{content:'−'}
+  .race-page .cka-archive-nav,.race-page .cka-tabs{
+    display:flex!important;flex-wrap:wrap!important;gap:8px!important;border:0!important;
+    margin:6px 0 24px!important;padding:0!important;
+  }
+  .race-page .cka-tabs button,.race-page .cka-action,.race-page .result-btn,.race-page .cka-2027-link{
+    border:1px solid var(--rule)!important;border-radius:8px!important;
+    background:var(--surface-card)!important;color:var(--ink)!important;
+    padding:12px 16px!important;font:700 14px/1.3 Arial!important;text-decoration:none!important;
+    white-space:normal!important;cursor:pointer;
+  }
+  .race-page .cka-tabs button:after{display:none!important}
+  .race-page .cka-tabs button:hover,.race-page .cka-action:hover,.race-page .result-btn:hover{border-color:var(--accent)!important}
+  .race-page .cka-tabs button.active,.race-page .cka-action[aria-pressed=true],.race-page .result-btn.active{
+    background:#132e49!important;color:white!important;border-color:#132e49!important;box-shadow:inset 0 -3px #ff7029!important;
+  }
+  .race-page .cka-action.primary,.race-page .cka-2027-link{
+    display:inline-flex!important;align-items:center;justify-content:center;
+    background:#cd410a!important;color:white!important;border-color:transparent!important;
+    padding:15px 20px!important;
+  }
+  .race-page .cka-action.primary:hover,.race-page .cka-2027-link:hover{background:#ae3608!important}
+  .race-page button:disabled{opacity:.55;cursor:default}
+  .race-page .cka-box,.race-page .cka-card{
+    border-radius:14px!important;border:1px solid var(--rule)!important;
+    background:var(--surface-card)!important;color:var(--ink)!important;
+    padding:clamp(16px,2.5vw,34px)!important;
+  }
+  .race-page .cka-card h3{font-size:26px!important}
+  #cka-admin .cka-box>div:first-child{margin-bottom:18px;overflow-wrap:anywhere}
+  #cka-admin .race-login{
+    background:linear-gradient(90deg,var(--surface-card) 40%,transparent 70%),url(largada.jpg) right center/70% auto no-repeat,var(--surface-card)!important;
+    padding:clamp(28px,5vw,64px)!important;
+  }
+  #cka-login{grid-template-columns:1fr!important;max-width:min(390px,42%);margin-bottom:0!important}
+  #cka-admin .cka-tabs{margin-bottom:32px!important}
+  #cka-admin .cka-form{align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important}
+  #cka-admin .cka-form label,#cka-admin .cka-result-toolbar label,#cka-admin .cka-result-actions label{color:var(--ink)!important;min-width:0;font-size:14px!important}
+  #cka-admin :is(input:not([type=checkbox]),select,textarea),#cka-historico select{
+    color:var(--ink)!important;background:var(--field)!important;border:1px solid var(--rule)!important;border-radius:8px!important;max-width:100%;
+  }
+  #cka-admin input[type=checkbox]{accent-color:#d94c12!important}
+  #cka-admin .cka-form input[type=file]::file-selector-button{background:#14304a!important;color:white!important}
+  .race-page :focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+  #cka-admin th,#cka-historico .headrow{background:#132d47!important;color:white!important}
+  #cka-historico .headrow>*{color:white!important}
+  #cka-admin .cka-result-scroll,#cka-historico .scroll{border-radius:12px!important;border-color:var(--rule)!important}
+  @media(max-width:760px){
+    .race-page .cka-champion-card{grid-template-columns:1fr!important}
+    .race-page .cka-champion-card img{height:320px!important;object-position:center 15%!important;mask-image:linear-gradient(black 64%,transparent)}
+    .race-page .cka-champion-copy{padding:0 7% 30px!important;margin-top:-12px;position:relative}
+    .race-page .cka-champion-copy h3{font-size:clamp(34px,10vw,60px)!important}
+    .join-race{background:linear-gradient(transparent 100px,#0e233b 248px),url(largada.jpg) 73% top/auto 255px no-repeat,#0e233b}
+    .join-race>div{padding:222px 6% 26px}
+    #cka-admin .race-login{background:var(--surface-card)!important;padding:22px!important}
+    #cka-login{max-width:100%}
+    .race-page .cka-archive-nav,.race-page .cka-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    .race-page .cka-archive-nav button,.race-page .cka-tabs button{padding:11px 5px!important;font-size:13px!important}
+    .race-page .cka-archive-season>summary{font-size:28px!important;padding:18px!important}
+    .race-page .head{display:block!important}
+    .race-page .head p{margin-top:12px!important}
+  }
+}
+@layer racePages {
+  .cka-light-theme #cka-historico #classification .row:not(.headrow) :is(.stage,.team,.pos,.pilot small,.stage small,.points){
+    color:#284761!important;
+  }
+  .cka-light-theme #cka-historico #classification .row:not(.headrow) .points{color:var(--accent)!important}
+  #cka-historico .headrow :is(span,b,small){color:#f2f7fc!important}
+  #cka-admin .cka-form label:has(input[type=checkbox]){display:flex!important;flex-direction:row!important;align-items:center;min-height:44px}
+  #cka-admin .cka-tabs button.active,.race-page .cka-archive-nav button[aria-pressed=true]{background:#173e63!important}
+  #cka-admin .cka-form .primary{min-height:46px}
+}
