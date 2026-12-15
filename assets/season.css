@@ -303,3 +303,31 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
     .archive-portrait{height:260px}
   }
 }
+
+@layer racePages {
+  html.cka-light-theme #teams .team-details-content {
+    --score-ink:#132e49;
+    --score-line:#d5dfeb;
+    background:#fff!important;
+    color:var(--score-ink)!important;
+  }
+  html.cka-light-theme #teams :is(.team-member-strip,.team-score-table-wrap,.team-score-table,.team-score-stage,.team-score-table td,.team-score-table th) {
+    background:#fff!important;
+    border-color:var(--score-line)!important;
+    color:var(--score-ink)!important;
+  }
+  html.cka-light-theme #teams :is(.team-member,.team-member span,.team-score-pilot,.team-score-stage h4,.team-score-stage h4 span,.team-score-mobile-row>span,.team-score-mobile-row strong,.team-score-mobile-row>b,.team-score-mobile-total,.team-score-mobile-total strong,.team-score-mobile-total b) {
+    color:var(--score-ink)!important;
+  }
+  html.cka-light-theme #teams :is(.team-score-table thead th,.team-score-total td,.team-score-total th,.team-score-mobile-total) {
+    background:#eaf1f8!important;
+    color:var(--score-ink)!important;
+  }
+  html.cka-light-theme #teams :is(.team-score-mobile-row,.team-score-stage h4) {border-color:var(--score-line)!important}
+  html.cka-light-theme #teams :is(td.team-score-counted,.team-score-mobile-row.is-counted) {
+    background:#fff1cf!important;
+    color:#573400!important;
+    box-shadow:none!important;
+  }
+  html.cka-light-theme #teams :is(td.team-score-counted,.team-score-mobile-row.is-counted>b)::after {color:#684000!important}
+}
