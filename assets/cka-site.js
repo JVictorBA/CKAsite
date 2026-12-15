@@ -1009,7 +1009,7 @@
     replaceHTML(homeBox.querySelector('#agenda ol'),rounds.map(r=>{
       const track=trackOf(r.race?.venue), off=r.race?.status==='cancelled';
       return `<li class="${r===next?'next-round':''}">
-        ${track?`<figure><img src="assets/${track}.webp" loading="lazy" alt="Traçado da pista ${html(r.race.venue)}"></figure>`:''}
+        ${track?`<figure><img src="assets/${track}.webp?v=2" loading="lazy" alt="Traçado da pista ${html(r.race.venue)}"></figure>`:''}
         <b>${r.number}ª etapa</b><time datetime="${r.date}">${shortDate(r.date)}</time><span>${html(r.venue)}</span>
         ${off?'':['B','A'].filter(code=>heatTime(r.race,code)).map(code=>`<span class="heat-time">${seriesName(code)}<strong>${heatTime(r.race,code)}</strong></span>`).join('')}</li>`;
     }).join(''));
