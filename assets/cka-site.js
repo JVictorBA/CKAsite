@@ -925,24 +925,92 @@
     '2027-03-06', '2027-03-20', '2027-04-17', '2027-05-22', '2027-06-19',
     '2027-07-03', '2027-08-07', '2027-08-28', '2027-09-18', '2027-10-23', '2027-11-27'
   ];
-  const season2027Calendar = season2027Dates.map((date, index) =>
-    `<li><span>${index + 1}ª etapa</span><time datetime="${date}">${date.slice(8)}/${date.slice(5, 7)}</time></li>`
-  ).join('');
+  const divisions = [
+    {code:'A',name:'Série A',description:'Pilotos experientes'},
+    {code:'B',name:'Série B',description:'Pilotos com menos experiência'}
+  ];
+  // Keep the division in a URL fragment until the dedicated database column is available.
+  const divisionOf = pilot => pilot?.series_code || pilot?.photo_path?.match(/#cka-series=([AB])$/)?.[1] || '';
+  const portraitPath = pilot => pilot?.photo_path?.replace(/#cka-series=[AB]$/,'') || '';
   const homeBox = makePanel('cka-inicio-2027', 'Temporada 2027');
-  homeBox.innerHTML = `<div class="cka-2027-home">
-    <section class="cka-2027-registration" aria-labelledby="cka-2027-registration-title">
-      <h3 id="cka-2027-registration-title">Inscrições abertas</h3>
-      <p>Preencha a ficha de inscrição para a temporada 2027.</p>
-      ${registrationLink}
-    </section>
-    <section class="cka-2027-stages cka-box" aria-labelledby="cka-2027-stages-title">
-      <h3 id="cka-2027-stages-title">Etapas de 2027</h3>
-      <p>Locais a definir.</p>
-      <ol class="cka-2027-calendar">
-        ${season2027Calendar}
-      </ol>
-    </section>
-  </div>`;
+  const shortDate = date => date.slice(8)+'/'+date.slice(5,7);
+  const stats = [['capacete','Pilotos cadastrados'],['equipe','Equipes'],['bandeira','Etapas realizadas'],['trofeu','Temporada']];
+  homeBox.innerHTML = `
+    <div class="race-intro"><div class="race-width">
+      <span class="race-label">Brasília · Campeonato 2027</span>
+      <h1>Mais que<br>uma <em>corrida.</em></h1>
+      <p>Inscrições abertas para a temporada 2027 do Clube Kart dos Amigos. São 11 etapas de março a novembro.</p>
+      <div class="race-actions"><a href="${registrationUrl}" target="_blank" rel="noopener">Inscreva-se</a><a href="#campeonato">Classificação</a><a href="#agenda">Calendário</a></div>
+    </div></div>
+    <div class="race-band">Velocidade　 /　 Amizade　 /　 Competição</div>
+    <div class="race-width">
+      <div class="race-numbers">${stats.map(([icon,label],i)=>`<article><img src="assets/${icon}.webp" alt=""><b>${i===3?'2027':'—'}</b><span>${label}</span></article>`).join('')}</div>
+      <a class="race-next" href="#agenda"></a>
+      <section class="series-section" id="campeonato">
+        <span class="race-label">Campeonato 2027</span><h2>Classificação por série</h2>
+        <div class="series-columns">${divisions.map(d=>`<section><h3>${d.name}</h3><div data-series="${d.code}">Aguardando os dados da temporada.</div></section>`).join('')}</div>
+        <p data-unassigned hidden></p>
+      </section>
+      <section data-podium hidden></section>
+      <button class="race-history" data-archive>Classificação de 2026</button>
+      <section id="agenda">
+        <span class="race-label">Próximas largadas</span><h2>Calendário 2027</h2>
+        <ol></ol>
+        <details><summary>Adicionar ao calendário do celular</summary>
+          <p>As 11 datas entram como eventos de dia inteiro. Consulte o site para confirmar locais e horários.</p>
+          <div class="race-actions"><a href="webcal://clubekartdosamigos.com.br/cka-2027.ics">Assinar no iPhone</a>
+          <a href="cka-2027.ics" download>Baixar calendário (.ics)</a></div>
+          <p>No Samsung, abra o arquivo no Calendário e importe os eventos. Para vê-los na tela inicial, pressione uma área vazia, escolha Widgets e adicione o Calendário.</p>
+        </details>
+      </section>
+    </div>`;
+  function drawPodium(pilots,year) {
+    const podium=homeBox.querySelector('[data-podium]');
+    podium.hidden=!pilots.length;
+    replaceHTML(podium,`<span class="race-label">${year===2026?'Resultado final':'Classificação geral'} · ${year}</span>
+      <h2>${year===2026?'Pódio de 2026':'Na liderança'}</h2>
+      <div class="race-drivers">${pilots.slice(0,3).map((pilot,i)=>`
+        <article><div class="race-photo">${avatarMarkup(pilot)}</div><small>${i+1}º lugar</small>
+        <h3>${html(pilot.display_name)}</h3><span>${html(pilot.teamName)}</span>
+        <strong>${pilot.finalPoints} <small>pts</small></strong></article>`).join('')}</div>`);
+  }
+  function renderSeason(races,pilots,teams,stagePoints,standings) {
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+    const rounds=season2027Dates.map((date,i)=>{
+      const race=races.find(r=>r.round_number===i+1);
+      return {date,number:i+1,race,venue:race?.venue || 'Local a definir'};
+    });
+    const next=rounds.find(r=>r.date>=today && r.race?.status!=='completed' && r.race?.status!=='cancelled');
+    const banner=homeBox.querySelector('.race-next');
+    banner.innerHTML=next ? `<div><small>Próxima largada · ${next.number}ª etapa</small><b>${html(next.venue)}</b></div><strong>${shortDate(next.date)}</strong>` : 'Temporada 2027 · Ver calendário';
+    homeBox.querySelector('#agenda ol').innerHTML=rounds.map(r=>`<li class="${r===next?'next-round':''}"><b>${r.number}ª etapa</b><time datetime="${r.date}">${shortDate(r.date)}</time><span>${html(r.venue)}${r.race?.start_time?' · '+html(r.race.start_time.slice(0,5)):''}</span></li>`).join('');
+    if (!pilots) return;
+    const completed=races.filter(r=>r.status==='completed' && r.results_published);
+    const totals=[pilots.length,teams.length,completed.length+' / 11',2027];
+    homeBox.querySelectorAll('.race-numbers b').forEach((b,i)=>b.textContent=totals[i]);
+    const ranking=driverRanking({pilots,teams,stagePoints,standings},completed);
+    for (const division of divisions) {
+      const members=ranking.filter(p=>divisionOf(p)===division.code);
+      const list=homeBox.querySelector('[data-series="'+division.code+'"]');
+      replaceHTML(list,members.length ? members.map((pilot,index)=>`
+        <div class="series-entry"><b>${completed.length ? (index+1)+'º' : '#'+pilot.pilot_number}</b>
+          ${avatarMarkup(pilot)}<div>${html(pilot.display_name)}<small>${html(pilot.teamName)}</small></div>
+          <strong>${completed.length ? pilot.finalPoints+' pts' : 'Inscrito'}</strong></div>`).join('')
+        : 'Aguardando os primeiros pilotos.');
+    }
+    const pending=ranking.filter(p=>!divisionOf(p));
+    const note=homeBox.querySelector('[data-unassigned]');
+    note.hidden=!pending.length;
+    note.textContent='Série a definir · '+pending.map(p=>p.display_name).join(', ');
+    const podium=homeBox.querySelector('[data-podium]');
+    if (completed.length && pilots.length) {
+      podium.dataset.current='true';
+      drawPodium(ranking,2027);
+    } else if (podium.dataset.current) {
+      delete podium.dataset.current;
+      drawPodium(driverRanking(publicState,publicState.races.filter(r=>r.status==='completed' && r.results_published)),2026);
+    }
+  }
   nav.prepend(makeTab('cka-inicio-2027', 'Início'));
 
   const regulationBox = makePanel('cka-regulamento', 'Regulamento do Campeonato', 'Copa Clube Kart dos Amigos 2026 · 19ª edição.');
@@ -1000,6 +1068,12 @@
   selectArchiveSection(archiveSections[0]);
   makeTab('cka-historico', 'Campeonatos anteriores');
   activate('cka-inicio-2027');
+  homeBox.querySelector('[data-archive]').onclick = () => {
+    activate('cka-historico');
+    archiveBox.querySelector('details').open=true;
+    selectArchiveSection(archiveSections[0]);
+    window.scrollTo(0,0);
+  };
   const adminBox = makePanel('cka-admin', 'Administração CKA', 'Acesso restrito ao administrador.');
   makeTab('cka-admin', 'Admin');
   const state = { admin: false, user: null, races: [], pilots: [], teams: [], initialized: false, editingPilotId: null };
@@ -1014,9 +1088,11 @@
   photosBox.addEventListener('click',event=>{const trigger=event.target.closest('[data-photo-open]');if(!trigger||!photosBox.contains(trigger))return;const image=trigger.querySelector('img'),title=trigger.dataset.photoTitle||image?.alt||'Foto do campeonato';lightboxImage.src=trigger.dataset.photoSrc||image?.currentSrc||image?.src||'';lightboxImage.alt=title;lightboxCaption.textContent=title;if(typeof photoLightbox.showModal==='function')photoLightbox.showModal();});
   let adminDataPromise = null;
   const html = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  renderSeason([]);
   const replaceHTML = (root, markup) => { if (root && root.innerHTML !== markup) root.innerHTML = markup; };
   const photoUrl = pilot => {
-    if (pilot?.photo_path) return /^https?:\/\//i.test(pilot.photo_path) || pilot.photo_path.startsWith('assets/') ? pilot.photo_path : db.storage.from('cka-media').getPublicUrl(pilot.photo_path).data.publicUrl;
+    const path = portraitPath(pilot);
+    if (path) return /^https?:\/\//i.test(path) || path.startsWith('assets/') ? path : db.storage.from('cka-media').getPublicUrl(path).data.publicUrl;
     return assetPhoto(pilot?.display_name || pilot?.full_name || '');
   };
   const avatarMarkup = pilot => {
@@ -1042,7 +1118,7 @@
   async function loadPublicData() {
     try {
     const [seasonResult, raceResult, pointsResult, standingsResult, pilotsResult, teamsResult, gridResult] = await Promise.all([
-      db.from('cka_seasons').select('id,season_year').eq('season_year', 2026).maybeSingle(),
+      db.from('cka_seasons').select('id,season_year').in('season_year',[2026,2027]),
       db.from('cka_races').select('id,season_id,round_number,race_date,start_time,venue,location,status,is_published,results_published,notes').eq('is_published', true).order('round_number'),
       db.from('cka_pilot_stage_points').select('*').order('round_number').order('pilot_id'),
       db.from('cka_pilot_standings').select('*').order('pilot_id'),
@@ -1052,19 +1128,11 @@
     ]);
     const failed = [seasonResult, raceResult, pointsResult, standingsResult, pilotsResult, teamsResult, gridResult].find(result => result.error);
     if (failed) { publicState.error = failed.error; console.warn('CKA: falha ao sincronizar os dados públicos.', failed.error); showPublicSyncNotice(`Falha ao sincronizar os dados do campeonato: ${failed.error.message||'erro de conexão'}. Os dados exibidos podem estar desatualizados.`); return false; }
-    const archiveSeasonId=seasonResult.data?.id;
+    const archiveSeasonId=seasonResult.data?.find(s=>s.season_year===2026)?.id;
     if(!archiveSeasonId){publicState.error=new Error('A temporada de 2026 não está disponível.');showPublicSyncNotice('A temporada de 2026 não está disponível no Supabase.');return false;}
-    const upcoming = (raceResult.data || []).filter(r => r.season_id !== archiveSeasonId && season2027Dates.includes(r.race_date));
-    const calendar = homeBox.querySelector('.cka-2027-calendar');
-    for (const item of calendar.children) {
-      const date = item.querySelector('time').dateTime;
-      const race = upcoming.find(r => r.race_date === date);
-      let details = item.querySelector('small');
-      if (!race) { details?.remove(); continue; }
-      if (!details) { details=document.createElement('small'); item.querySelector('span').append(details); }
-      details.textContent = ' · ' + [race.start_time?.slice(0,5),race.venue].filter(Boolean).join(' · ');
-    }
-    calendar.previousElementSibling.textContent = upcoming.length ? 'Horários e locais conforme confirmação.' : 'Locais a definir.';
+    const currentId = seasonResult.data.find(s=>s.season_year===2027)?.id;
+    const current = result => (result.data || []).filter(item=>currentId && item.season_id===currentId);
+    renderSeason(current(raceResult),current(pilotsResult),current(teamsResult),current(pointsResult),current(standingsResult));
     const races = (raceResult.data || []).filter(race=>race.season_id===archiveSeasonId);
     const eligibleIds = races.filter(race => race.status === 'completed' && race.results_published).map(race => race.id);
     let results = [];
@@ -1116,13 +1184,11 @@
     }).sort((a,b)=>b.finalPoints-a.finalPoints||a.pilot_number-b.pilot_number);
     return rank;
   }
-  function renderLiveStandings() {
-    const root = document.querySelector('#classification'); if (!root) return;
-    const races = publicState.races.filter(r => r.status === 'completed' && r.results_published);
+  function driverRanking(season,races) {
     const raceById = new Map(races.map(r => [r.id, r]));
-    const pilots = publicState.pilots.map(pilot => {
-      const stats = publicState.standings.find(row => row.pilot_id === pilot.id) || {};
-      const entries = publicState.stagePoints.filter(row => row.pilot_id === pilot.id && raceById.has(row.race_id));
+    return season.pilots.map(pilot => {
+      const stats = season.standings.find(row => row.pilot_id === pilot.id) || {};
+      const entries = season.stagePoints.filter(row => row.pilot_id === pilot.id && raceById.has(row.race_id));
       const byRound = new Map(entries.map(row => [row.round_number, row]));
       const discardCount = Math.min(2, Math.max(0, races.length - 1));
       const scoreOf = row => (Number(row.race_points)||0) - (Number(row.penalty_points)||0);
@@ -1137,10 +1203,16 @@
       const discarded = new Set(discardedEntries.map(row=>Number(row.round_number)));
       const bonusTotal=entries.reduce((sum,row)=>sum+(Number(row.bonus_points)||0),0);
       const finalPoints = entries.reduce((sum,row)=>sum+scoreOf(row),0)+bonusTotal-discardedEntries.reduce((sum,row)=>sum+(Number(row.race_points)||0),0);
-      const team = publicState.teams.find(item => item.id === pilot.default_team_id);
+      const team = season.teams.find(item => item.id === pilot.default_team_id);
       const podiums = entries.filter(row => row.result_status === 'finished' && Number(row.finish_position) <= 5).length;
       return { ...pilot, stats, teamName: team?.name || 'Sem equipe', byRound, discarded, podiums, wins: Number(stats.wins) || 0, finalPoints };
     }).sort((a,b) => b.finalPoints - a.finalPoints || b.wins - a.wins || a.pilot_number - b.pilot_number);
+  }
+  function renderLiveStandings() {
+    const root = document.querySelector('#classification'); if (!root) return;
+    const races = publicState.races.filter(r => r.status === 'completed' && r.results_published);
+    const pilots = driverRanking(publicState,races);
+    if (!homeBox.querySelector('[data-podium]').dataset.current) drawPodium(pilots,2026);
     const previousRaces=races.slice(0,-1),previousRanking=rankingForRaces(previousRaces),previousPlace=new Map(previousRanking.map((pilot,index)=>[pilot.id,index+1]));
     const teamColors={'EFK':['#07594f','#00a98e'],'Red Bull':['#101d55','#3158ba'],'McLaren':['#813300','#ef7622'],'Ferrari':['#75151b','#dd2939'],'Miro - Stop & Go':['#3c285e','#895fbe'],'Miro - Stop and Go':['#3c285e','#895fbe']};
     const heading = ['Pos. / Δ etapa','Piloto','Equipe','Pontos',...Array.from({length:11},(_,i)=>`Etapa ${i+1}`),'Bônus','Pontos perdidos','Descarte 1','Descarte 2'];
@@ -1499,6 +1571,7 @@
         field('Número do piloto','pilot_number','number',{required:true,min:'1'}),
         field('Nome completo','full_name','text',{required:true}),
         field('Como aparece no site','display_name','text',{required:true}),
+        field('Série','series_code','select',{required:true,options:'<option value="">Selecione a série</option>'+options(divisions,d=>d.name+' · '+d.description,'code')}),
         field('Equipe','default_team_id','select',{options:teamOptions}),
         field('Foto (JPG, PNG ou WebP)','photo_file','file',{accept:'image/jpeg,image/png,image/webp'})
       ].join('')}
@@ -1512,7 +1585,7 @@
         ? pilots.filter(pilot=>pilot.default_team_id===item.id).map(pilot=>pilot.display_name).join(', ') || 'Sem pilotos'
         : teams.find(team=>team.id===item.default_team_id)?.name || 'Sem equipe';
       return `<li><button class="cka-action" type="button" data-edit-id="${html(item.id)}">${html(label)}</button>
-        ${html(association)}${item.is_active ? '' : ' · Inativo'}</li>`;
+        ${isTeam ? "" : (divisionOf(item) ? "Série "+divisionOf(item) : "Série a definir")+" · "}${html(association)}${item.is_active ? '' : ' · Inativo'}</li>`;
     }).join('')}</ul>` : '<p>Nenhum cadastro nesta temporada.</p>'}`);
     const form = host.querySelector('form');
     form.elements.existing_id.value = selected?.id || '';
@@ -1527,7 +1600,8 @@
     for (const name of isTeam ? ['name'] : ['pilot_number','full_name','display_name','default_team_id']) {
       form.elements[name].value = selected?.[name] ?? '';
     }
-    if (!isTeam && selected?.photo_path) {
+    if (!isTeam) form.elements.series_code.value = divisionOf(selected);
+    if (!isTeam && portraitPath(selected) && portraitPath(selected)!=='assets/cka-mark.png') {
       form.elements.photo_file.closest('label').insertAdjacentHTML('beforebegin',
         `<div>${avatarMarkup(selected)}<span>Foto atual</span></div>`);
     }
@@ -1562,6 +1636,12 @@
           if (error) return status(adminBox,error.message,true);
           row.photo_path = photoPath;
         }
+        if (!isTeam) {
+          const series = data.get('series_code');
+          if (!divisions.some(d=>d.code===series)) return status(adminBox,'Selecione a série.',true);
+          const path = photoPath || portraitPath(selected) || 'assets/cka-mark.png';
+          row.photo_path = path+'#cka-series='+series;
+        }
         const table = db.from(isTeam ? 'cka_teams' : 'cka_pilots');
         const result = await (selected ? table.update(row).eq('id',selected.id).eq('season_id',row.season_id)
           : table.insert(row)).select('id').single();
@@ -1590,7 +1670,7 @@
       const race=state.races.find(r=>r.round_number===index+1);
       return `<option ${race ? 'value="'+html(race.id)+'"' : 'value="" disabled'}>${index+1}ª etapa · ${date.split('-').reverse().join('/')}${race ? '' : ' · definir horário no Calendário'}</option>`;
     }).join('');
-    const pilotOpts=options(state.pilots.filter(p=>p.is_active),p=>`${p.pilot_number} · ${p.display_name}`);
+    const pilotOpts=options(state.pilots.filter(p=>p.is_active),p=>`${divisionOf(p) || "—"} · ${p.pilot_number} · ${p.display_name}`);
     if(which==='race') host.innerHTML=`<h3>Lançamento de resultados por etapa</h3><p class="cka-muted">Digite apenas números nos campos de melhor volta e diferença; o formato é aplicado automaticamente ao sair do campo. O rascunho fica salvo neste navegador enquanto você preenche. A camisa CKA aplica +5 pontos; cada advertência desconta automaticamente 3 pontos. O descarte escolhe as duas piores posições, e o valor descontado é a pontuação bruta de colocação, antes da penalidade.</p><form id="cka-result"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label><label>Piloto para adicionar<select name="add_pilot_id"><option value="">Selecione um piloto</option>${pilotOpts}</select></label><button class="cka-action" type="button" data-add-pilot>Adicionar piloto</button></div><div class="cka-result-scroll"><table class="cka-result-table"><thead><tr><th>Piloto</th><th>Equipe na etapa</th><th>Situação</th><th>Posição</th><th>Melhor volta</th><th>Diferença para o 1º</th><th>Camisa CKA (+5)</th><th>Advertência (−3)</th><th></th></tr></thead><tbody data-result-rows><tr><td class="cka-result-empty" colspan="9">Selecione uma etapa para carregar os resultados já cadastrados.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input name="publish" type="checkbox"> Publicar etapa após salvar — atualiza resultados e pontuação no site</label><button class="cka-action primary" type="submit">Salvar resultados da etapa</button></div></form>`;
     if(which==='grid'){
       host.innerHTML=`<h3>Formação manual do grid</h3><p class="cka-muted">Informe a posição de largada de cada piloto. A publicação do grid não altera a pontuação; após a corrida, a diferença entre largada e chegada aparece no resultado oficial.</p><form id="cka-grid-form"><div class="cka-result-toolbar"><label>Etapa<select name="race_id" required><option value="">Selecione uma etapa</option>${raceOpts}</select></label></div><div class="cka-result-scroll"><table class="cka-grid-edit-table"><thead><tr><th>Posição</th><th>Piloto</th></tr></thead><tbody data-grid-rows><tr><td colspan="2" class="cka-result-empty">Selecione uma etapa.</td></tr></tbody></table></div><div class="cka-result-actions"><label style="display:flex;align-items:center;gap:8px;color:#b7c4d8"><input type="checkbox" name="publish_grid"> Exibir publicamente no site</label><button class="cka-action primary" type="submit">Salvar formação do grid</button></div></form>`;
