@@ -37,7 +37,8 @@ html body main.wrap:has(#cka-inicio-2027.active){width:100%!important;max-width:
 .race-drivers article:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 74%,var(--paper));pointer-events:none}
 .race-photo{position:absolute;inset:0 0 0 31%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 48%)}
 #cka-inicio-2027 .race-photo img.avatar{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center top!important;border:none!important;border-radius:0!important;background:none!important}
-.race-drivers h3{font:italic 900 clamp(30px,2.7vw,44px)/.98 Race;max-width:56%;margin:40px 0 8px;overflow-wrap:anywhere}
+.race-drivers article{container-type:inline-size}
+.race-drivers h3{font:italic 900 min(clamp(30px,2.7vw,44px),calc(56cqi/(var(--letras,11)*.5)))/.98 Race;max-width:56%;margin:40px 0 8px;overflow-wrap:anywhere}
 .race-drivers strong{position:relative;z-index:1;color:var(--accent);margin:22px 0 16px}
 #agenda{padding:68px 0;scroll-margin-top:70px}
 #agenda ol{padding:0;list-style:none}

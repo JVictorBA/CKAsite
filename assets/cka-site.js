@@ -985,7 +985,7 @@
         </details>
       </section>
     </div>`;
-  const podiumCards = pilots => `<div class="race-drivers">${pilots.slice(0,3).map((pilot,i)=>`
+  const podiumCards = pilots => `<div class="race-drivers" style="--letras:${Math.max(8,...pilots.slice(0,3).flatMap(p=>String(p.display_name||'').split(/\s+/).map(w=>w.length)))}">${pilots.slice(0,3).map((pilot,i)=>`
         <article><div class="race-photo">${avatarMarkup(pilot)}</div><small>${i+1}º lugar</small>
         <h3>${html(pilot.display_name)}</h3><span>${html(pilot.teamName)}</span>
         <strong>${pilot.finalPoints} <small>pts</small></strong></article>`).join('')}</div>`;
